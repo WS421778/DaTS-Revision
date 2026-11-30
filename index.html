@@ -6349,13 +6349,13 @@ F Path traversal and file inclusion
 B Input such as `../` in a file path reaches files outside the intended folder; map allowed names to files with an allowlist.
 
 F Safe file uploads
-B Check the real file type, allow expected extensions only, rename randomly and store files where PHP cannot run them.
+B Sniff the real type with `finfo_file()` and allow JPEG and PNG only, generate a random name, store it outside the web root and serve it through a script.
 
 F Server-side validation
 B Allowlist checks of type, length, format and range in PHP; browser checks can be removed in DevTools or skipped with `curl`.
 
 F Security headers
-B CSP limits script sources, HSTS forces HTTPS, `X-Frame-Options` stops framing (clickjacking) and `nosniff` stops type guessing.
+B CSP limits script sources, HSTS forces HTTPS, `X-Frame-Options` stops framing (clickjacking), `nosniff` stops type guessing and `Referrer-Policy` stops full URLs leaking to other sites.
 
 F Safe error handling
 B Record the detail with `error_log()`, show a generic message and keep `display_errors` off in production.
@@ -6365,6 +6365,24 @@ B 1 Broken Access Control, 2 Cryptographic Failures, 3 Injection, which includes
 
 F Defence in depth
 B Several independent layers of security, so that one failure does not become a breach.
+
+F Validate on input, encode on output
+B Validation checks type, length, range and shape for correctness; encoding at the `echo`, chosen by where the value lands, stops it being read as code.
+
+F Encoder per output context
+B HTML text and quoted attributes: `htmlspecialchars()`; URLs: `urlencode()`; data for JavaScript: `json_encode()` with `JSON_HEX_TAG`; SQL: a bound parameter; script blocks and `onclick`: none, so use a `data-` attribute.
+
+F Why `==` is wrong for a CSRF token check
+B It is not constant time, and numeric-looking strings compare as numbers; use `hash_equals()`, fail closed, respond 403 and log the failure.
+
+F `SameSite=Lax`
+B Withholds the session cookie on cross-site POSTs but still sends it on top-level GET navigations, so GET must never change state; `Strict` blocks those too.
+
+F Four forms of broken access control
+B IDOR, missing function-level checks, parameter tampering and forced browsing; deny by default and check every request using the identity in the session.
+
+F Security logging
+B Log failed logins, CSRF and access-control failures with who, what, when and from where; never log passwords, session IDs, tokens or full card numbers.
 
 Q The member ID in this query is bound, yet the query is still open to SQL injection. Why?
 K $sort = $_GET['sort'] ?? 'starts_at';
@@ -6535,7 +6553,7 @@ A The same-origin policy stops it reading Cotswold Aero Hire’s pages, so it ne
 x The token is encrypted by HTTPS, so it only exists inside the member’s own network traffic
 x The browser deletes hidden fields from any form that another website tries to submit
 x The token changes every second, so any copy is out of date by the time it arrives
-E The token sits in the member’s page and session, which another origin cannot read. Without it the forged request fails the `hash_equals()` check. The token is generated once per session, so it does not need to change every second.
+E The token sits in the member’s page and session, which another origin cannot read. Without it the forged request fails the `hash_equals()` check. The token is random and unguessable, so it does not need to change every second, although the module’s `csrf_verify()` rotates it after each use.
 
 Q Why does a forged form on another website succeed in cancelling a logged-in member’s booking?
 A The browser attaches the member’s `PHPSESSID` cookie to the request automatically
@@ -6586,6 +6604,148 @@ x It removes the need for prepared statements and output encoding later on in th
 x It is the only kind of validation that `filter_var()` is able to perform
 E For example, check a registration against `/^G-[A-Z]{4}$/` instead of stripping quotes. Validation is one layer: the value still goes into a prepared statement and is still encoded on output.
 
+Q Why does the enquiry page call `nl2br()` on the result of `e()`, and not the other way round?
+K echo '<p>' . nl2br(e($row['message'])) . '<\/p>';
+A Encoding first means the `<br>` tags that `nl2br()` adds are not encoded and still work
+x `nl2br()` decodes HTML entities, so calling it last would undo the work that `e()` did
+x `nl2br()` also encodes `<` and `>`, so calling it last adds a second layer of encoding
+x `e()` only accepts text without line breaks, so `nl2br()` must tidy the result first
+E If `e()` ran last, it would turn each new `<br>` into `&lt;br&gt;`, which shows as text. Running `nl2br()` on already-encoded text adds real line breaks while the message itself stays inert. `nl2br()` neither encodes nor decodes anything, and `e()` keeps line breaks as they are.
+
+Q Which encoder do the slides use for PHP data passed into JavaScript on the page?
+A `json_encode()` with `JSON_HEX_TAG` and `JSON_HEX_AMP`
+x `htmlspecialchars()` with `ENT_QUOTES` and `'UTF-8'`
+x `urlencode()` applied to each value in the array
+x `mysqli_real_escape_string()` on every string value
+E Pick the encoder by where the data is going. `json_encode()` produces a valid JavaScript value, and `JSON_HEX_TAG` replaces every `<` and `>` with a Unicode escape sequence, so a value containing `<\/script>` cannot close the script block. HTML entities are for HTML, `urlencode()` is for query strings, and string escaping is never the answer.
+
+Q A developer wants a member’s nickname inside `onclick="greet('...')"`. What do the slides recommend?
+A Put it in a `data-` attribute encoded with `e()` and read it from JavaScript
+x Encode it with `htmlspecialchars()` and `ENT_QUOTES`, then place it in the `onclick`
+x Encode it with `urlencode()`, because event handler values are parsed as URLs
+x Wrap it in `json_encode()` with `JSON_HEX_TAG` inside the `onclick` attribute
+E There is no safe encoder for user data inside a script block or an event handler attribute, so do not put it there. A `data-` attribute is an ordinary HTML attribute, which `e()` makes safe, and your script reads it from there. A CSP that blocks inline handlers pushes you the same way.
+
+Q After this policy is added, the Week 5 weather widget stops loading forecasts. What is missing?
+K Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; object-src 'none'
+A A `connect-src` directive that names `https://api.open-meteo.com`
+x `'unsafe-inline'` in `script-src`, because `fetch()` counts as inline script
+x `https://api.open-meteo.com` added to `object-src`, which governs fetched data
+x A `frame-ancestors 'none'` directive, so the widget can open its own frame
+E `fetch()` targets fall under `connect-src`, which falls back to `default-src 'self'` when it is missing, so the API’s origin is refused. `object-src` and `frame-ancestors` do other jobs, and `'unsafe-inline'` would weaken the policy without helping.
+
+Q What is the safest way to introduce a new CSP on the live Cotswold Aero Hire site?
+A Send it as `Content-Security-Policy-Report-Only` first and read the console before enforcing
+x Enforce it straight away, because browsers ignore any rule that would break the page
+x Add `'unsafe-inline'` to every directive first, then remove it once nothing is broken
+x Send it on admin pages only, because members’ pages cannot receive injected scripts
+E Report-Only shows what would be blocked without blocking it, so you can add missing sources such as the CDN or the weather API before enforcing. Browsers do enforce rules that break a page, `'unsafe-inline'` removes the main protection, and members’ pages can carry stored or reflected XSS too.
+
+Q Tom’s quick verifier compares the tokens with `==`. Why do the slides call this wrong twice over?
+K if ($_POST['csrf_token'] == $_SESSION['csrf_token']) {
+K     // process the booking
+K }
+A It is not constant time, and numeric-looking strings are compared as numbers
+x It compares types as well as values, so a string token can never match
+x It only compares the first 32 characters, so longer tokens always match
+x It clears the session token as it compares, so the next form always fails
+E `hash_equals()` compares every byte whatever the position of the first difference, so response timing reveals nothing, and it always compares strings as strings. Strict type comparison is `===`, and `==` neither truncates nor changes the session.
+
+Q Why does `csrf_verify()` refuse the request when `$kept` is an empty string?
+K $sent = (string) ($_POST['csrf_token'] ?? '');
+K $kept = (string) ($_SESSION['csrf_token'] ?? '');
+K if ($kept === '' || !hash_equals($kept, $sent)) {
+A With no token in the session, an empty submitted token would otherwise match and pass
+x `hash_equals()` throws an error on empty strings, which would crash the booking page
+x An empty session token means the user is an admin, and admins skip the CSRF check
+x It skips `hash_equals()` for guests, which keeps the page fast for new visitors
+E `hash_equals('', '')` is true, so a session that never issued a token plus a forged form with no token would pass. Checking `$kept` first makes the function fail closed: when in doubt, refuse.
+
+Q What should `csrf_verify()` do when the submitted token does not match?
+A Respond 403 Forbidden, log the failure with the member ID and stop
+x Redirect silently to the home page, so the attacker learns nothing
+x Issue a fresh token and carry on processing the request as normal
+x Respond 404 Not Found, so the attacker thinks the page is missing
+E The slides say 403 is the right status and not to redirect silently. A failed token check is a sign someone is probing, so `error_log()` records it with the member ID. Processing the request would defeat the check, and 404 is the IDOR response, where hiding whether a record exists matters.
+
+Q The session cookie is set with `SameSite=Lax`. Why must cancelling a booking still never be a plain link?
+A Lax still sends the cookie on top-level GET navigations, so a link from another site arrives logged in
+x Lax blocks the cookie on every cross-site request, so the link would always arrive logged out
+x GET requests never carry cookies, so the server could not tell which member clicked the link
+x Lax applies to GET requests only, so a POST form would bypass the cookie protection entirely
+E Lax withholds the cookie on cross-site POSTs but not on top-level GETs, so a state-changing GET link can still be forged. GET must never change state. `SameSite=Strict` would block those too, at the cost of email links arriving logged out.
+
+Q `admin/members.php` is left out of the menu for members, but the page has no role check. A member types the URL and sees every member. What is this?
+A A missing function-level check, a form of broken access control
+x An IDOR, because the URL refers directly to one stored record
+x Parameter tampering, because the member changed a hidden field
+x Reflected XSS, because the URL is typed into the address bar
+E Hiding a link is not protection. Every admin page must check the role from the session on the server and deny by default. No record ID or hidden field is involved, and nothing is echoed back.
+
+Q The SELECT in `edit-booking.php` checks ownership. What can a member still do with this save handler?
+K // runs when the edit form is submitted
+K $stmt = mysqli_prepare($conn,
+K     'UPDATE bookings SET purpose = ? WHERE id = ?');
+K mysqli_stmt_bind_param($stmt, 'si', $purpose, $_POST['id']);
+A Post the form with another member’s booking ID and change that booking
+x Nothing, because the earlier SELECT already proved the booking was theirs
+x Run SQL of their choice, because `$_POST['id']` is not cast with `(int)`
+x Only edit their own bookings, because the session cookie travels with the POST
+E Every request is checked on its own, and the POST that saves is a separate request from the one that loaded the form. The same `AND member_id = ?`, bound from `$_SESSION`, belongs on the `UPDATE` and the `DELETE`. The ID is bound, so there is no injection.
+
+Q Why is this aircraft photo upload handler unsafe?
+K if ($_FILES['photo']['type'] === 'image/jpeg') {
+K     move_uploaded_file($_FILES['photo']['tmp_name'],
+K         'uploads/' . $_FILES['photo']['name']);
+K }
+A The client sets the type and the client’s file name is kept, so `shell.php` is saved as sent
+x `move_uploaded_file()` only works for files under 2 MB, so larger photos are silently lost
+x The MIME type should be `image/jpg`, so every genuine photo is rejected by the check
+x The check runs after the file has been moved, so it cannot stop anything being saved
+E The client controls `$_FILES['photo']['type']`, so a PHP script can claim to be `image/jpeg`. Sniff the real type with `finfo_file()`, generate the name with `bin2hex(random_bytes(16))` and an extension from the sniffed type, and store the file outside the web root.
+
+Q A failed query on the live site prints the SQL, the file path and a stack trace. Which settings fix this?
+A `display_errors=0` and `log_errors=1`, with a custom error page
+x `display_errors=1` and `log_errors=0`, so errors go to admins only
+x `expose_php=Off`, which hides every PHP error message from visitors
+x `upload_max_filesize=0`, which stops PHP sending long error pages
+E Errors must still be recorded, but in the log, never on screen. `expose_php=Off` only stops PHP announcing its version in the `X-Powered-By` header, and `upload_max_filesize` limits uploads.
+
+Q Which header stops URLs that contain booking IDs or tokens leaking into other sites’ logs?
+A `Referrer-Policy: strict-origin-when-cross-origin`
+x `X-Frame-Options: DENY`
+x `X-Content-Type-Options: nosniff`
+x `Strict-Transport-Security: max-age=31536000`
+E With this policy, other origins see only your origin, never the full path and query string. `X-Frame-Options` stops clickjacking, `nosniff` stops type guessing and HSTS stops downgrades to HTTP.
+
+Q Which item should never be written to Cotswold Aero Hire’s security log?
+A The session ID of the member whose login attempt failed
+x The member ID linked to a failed CSRF token check
+x The IP address that sent a failed login attempt
+x The time at which an access-control failure occurred
+E Log who, what, when and from where, but never passwords, session IDs, tokens or full card numbers, because anyone who reads the log could reuse them. Logs also hold personal data, so retention and access fall under UK GDPR.
+
+Q A CDN `<script>` tag that loads Bootstrap has no `integrity` attribute. Which OWASP Top 10 (2021) category do the slides file this under?
+A Software and Data Integrity Failures
+x Vulnerable and Outdated Components
+x Security Misconfiguration
+x Cryptographic Failures
+E Without `integrity`, nothing checks that the file the CDN serves is the one you chose. An old jQuery or Bootstrap with a published CVE would be Vulnerable and Outdated Components instead.
+
+Q A weather proxy on the club site fetches whatever URL the user supplies. Which OWASP Top 10 (2021) category is this?
+A Server-Side Request Forgery
+x Cross-Site Request Forgery
+x Injection
+x Insecure Design
+E The server itself makes a request to a URL the attacker chooses. CSRF is different: it forges a request from the victim’s browser. The slides give no clash check on bookings as their Insecure Design example.
+
+Q The session cookie is `HttpOnly`. A stored XSS payload runs in an admin’s browser. What can the script still do?
+A Send requests and change the page as the admin, though it cannot read the cookie
+x Nothing, because `HttpOnly` stops scripts running on any page that sets it
+x Read the cookie, because `HttpOnly` only protects cookies sent over HTTPS
+x Only show an alert box, because `HttpOnly` blocks requests made from script
+E `HttpOnly` protects the cookie itself, not the actions. The script runs inside the admin’s page, so it can act as the admin, deface the page, capture keystrokes or redirect to a phishing page. Cookie theft is only one outcome.
+
 @ written
 
 F Exam-style: Explain SQL injection, then rewrite the admin member search that builds `"... WHERE last_name = '$name'"` so it is safe, including server-side validation of `$name`.
@@ -6610,6 +6770,34 @@ K }
 
 F Exam-style: Case study: a small online shop is launching a web app. What are its main security needs?
 B Transport: HTTPS everywhere with HSTS; authentication: `password_hash()`, login rate limiting and secure session cookies; input and output: server-side validation, prepared statements and output encoding; requests and access: CSRF tokens and ownership checks on orders so there is no IDOR; data: card payments handled by a specialist payment provider, backups and UK GDPR compliance; operations: generic errors with logging, secrets outside the web root, patching and monitoring of failed logins
+
+F Exam-style: Tom’s quick CSRF verifier compares the tokens with `==` and redirects to the home page when they differ. Rewrite it as `csrf_verify()` and explain each fix.
+B Read both tokens as strings, defaulting to an empty string; fail closed if the session holds no token; compare with `hash_equals()`, which is constant time and never compares numerically as `==` does; on failure send 403 rather than a silent redirect, `error_log()` the member ID and stop; rotate the token with `unset()` after a successful check; call it at the top of every POST branch
+K function csrf_verify(): void
+K {
+K     $sent = (string) ($_POST['csrf_token'] ?? '');
+K     $kept = (string) ($_SESSION['csrf_token'] ?? '');
+K     if ($kept === '' || !hash_equals($kept, $sent)) {
+K         http_response_code(403);
+K         error_log('CSRF failure, member ' . ($_SESSION['member_id'] ?? 'guest'));
+K         exit('Request rejected.');
+K     }
+K     unset($_SESSION['csrf_token']);
+K }
+
+F Exam-style: Fix the IDOR in `edit-maintenance.php` so a member can only load, update or delete the maintenance entries they logged.
+B Cast the ID from the URL with `(int)`; take the member ID from `$_SESSION`, never from the request; add `AND logged_by = ?` to the SELECT, the UPDATE and the DELETE; bind both values as `i`; when no row comes back, `error_log()` the attempt, send 404 and stop; 404 rather than 403 reveals nothing about whether the entry exists
+K $id = (int) ($_GET['id'] ?? 0);
+K $stmt = mysqli_prepare($conn,
+K     'SELECT * FROM maintenance_log WHERE id = ? AND logged_by = ?');
+K mysqli_stmt_bind_param($stmt, 'ii', $id, $_SESSION['member_id']);
+K mysqli_stmt_execute($stmt);
+K $entry = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+K if (!$entry) {
+K     error_log('IDOR attempt on maintenance entry ' . $id . ' by member ' . $_SESSION['member_id']);
+K     http_response_code(404);
+K     exit;
+K }
 
 @ a11y
 
@@ -11557,13 +11745,13 @@ SELECT l.logged_at, l.description, m.first_name, m.last_name
 
 === vulns
 title: Web threats and mitigations
-minutes: 11
-intro: This unit covers the attacks that most often break a PHP and MySQLi web app, including SQL injection, cross-site scripting, cross-site request forgery and broken access control, and the controls that stop each one. Exam code questions show a few lines of Cotswold Aero Hire code and ask you to spot the flaw or fix it, so learn each attack as the vulnerable code, the input that exploits it and the corrected code.
-outcome: Identify an injectable SQL query and rewrite it as a MySQLi prepared statement
-outcome: Distinguish stored, reflected and DOM-based XSS and fix each with output encoding
-outcome: Explain how CSRF works and protect a state-changing form with a session token
-outcome: Find an IDOR or file path flaw and fix it with a server-side check or an allowlist
-outcome: Apply server-side validation, safe error handling and security headers as layers of defence in depth
+minutes: 17
+intro: This unit follows the Week 9 slides: the OWASP Top 10 (2021) mapped onto Cotswold Aero Hire, then the attacks that most often break a PHP and MySQLi app and the controls that stop each one. Exam code questions show a few lines of club code and ask you to spot the flaw or fix it, so learn each attack as the vulnerable code, the input that exploits it and the corrected code.
+outcome: Map each OWASP Top 10 (2021) category to a realistic flaw in a small booking system
+outcome: Distinguish stored, reflected and DOM-based XSS and choose the right encoder for each output context
+outcome: Protect state-changing forms with a synchroniser token, verified safely and backed by SameSite cookies
+outcome: Find IDOR, missing function-level checks and unsafe uploads, and fix them on the server
+outcome: Harden a site with safe configuration, security headers and security logging as layers of defence in depth
 
 ## Untrusted input and the OWASP Top 10
 Every value from outside is **untrusted**: `$_GET`, `$_POST`, `$_COOKIE`, `$_FILES`, headers, and even database rows, because a user typed them originally. Most serious flaws come from one of two mistakes:
@@ -11571,149 +11759,291 @@ Every value from outside is **untrusted**: `$_GET`, `$_POST`, `$_COOKIE`, `$_FIL
 - **Data treated as code**: input reaches SQL, HTML or a file path and changes what runs there (SQL injection, XSS, file inclusion).
 - **A missing server-side check**: the server acts without checking who sent the request or whether they may do it (CSRF, IDOR).
 
-The **OWASP Top 10** is an awareness list of the most critical web application security risks. The module’s slides cite the 2021 edition:
+The **OWASP Top 10** is an awareness list of the most critical web application security risks. The slides map the 2021 edition onto Cotswold Aero Hire, because every category has a plausible way of appearing in a small club booking system:
 
-| Rank | Category |
+| Rank | Category | How it would look at Cotswold Aero Hire |
+|---|---|---|
+| A01 | Broken Access Control | A member edits another member’s booking by changing `?id=` |
+| A02 | Cryptographic Failures | Passwords hashed with `md5`, or config sent over plain HTTP |
+| A03 | Injection, which includes XSS | Aircraft search built by joining strings into the SQL |
+| A04 | Insecure Design | No clash check on bookings; cancel via a GET link |
+| A05 | Security Misconfiguration | `display_errors` on in production; directory listing enabled |
+| A06 | Vulnerable and Outdated Components | An old jQuery or Bootstrap with a published CVE |
+| A07 | Identification and Authentication Failures | No lockout on login; session ID never regenerated |
+| A08 | Software and Data Integrity Failures | CDN script tag with no `integrity` attribute |
+| A09 | Security Logging and Monitoring Failures | Failed logins and 403s never recorded anywhere |
+| A10 | Server-Side Request Forgery | A weather proxy that fetches whatever URL the user supplies |
+
+!tip OWASP has since published a 2025 edition in which Broken Access Control is still first; learn the 2021 order the slides use unless your lecturer says otherwise.
+
+## Validate on input, encode on output
+The slides split input handling into two independent jobs:
+
+| Validate on the way in | Encode on the way out |
 |---|---|
-| 1 | Broken Access Control |
-| 2 | Cryptographic Failures |
-| 3 | Injection, which includes XSS |
-| 4 | Insecure Design |
-| 5 | Security Misconfiguration |
-| 6 | Vulnerable and Outdated Components |
-| 7 | Identification and Authentication Failures |
-| 8 | Software and Data Integrity Failures |
-| 9 | Security Logging and Monitoring Failures |
-| 10 | Server-Side Request Forgery |
+| Check type, length, range and shape against what you expect | Pick the encoder by where the data is going, not where it came from |
+| Allowlist over denylist: an `ENUM` of statuses, a pattern for `G-XXXX` registrations | Encode at the last moment, at the `echo` |
+| `filter_var()` for emails and integers, `DateTime` for dates | Store the raw value; never pre-escape into the database |
+| Reject with a clear message and redisplay the form | Prepared statements play the same role for SQL |
 
-!tip OWASP has since published a 2025 edition in which Broken Access Control is still first; learn the 2021 order unless your lecturer says otherwise.
+Validation is about correctness, not about stopping XSS, and two independent layers is **defence in depth**. Validation must run on the server: HTML attributes such as `required` and JavaScript checks help honest users, but an attacker can remove them in DevTools or send the request with `curl`. A **denylist** of “bad” characters misses variations nobody thought to block.
 
-## SQL injection
-**SQL injection** happens when input is concatenated into SQL, so the user’s text becomes part of the query. The Databases and MySQLi unit showed it on an aircraft search; here it is in an admin member search:
+### SQL injection recap
+**SQL injection** happens when input is concatenated into SQL, so the user’s text becomes part of the query. The Week 9 slides name the connection `$conn`; earlier units used `$db`.
 
 ```
 // admin/member-search.php: the WRONG way
 $name = $_GET['name'] ?? '';
 $sql = "SELECT id, first_name, last_name, email FROM members
         WHERE last_name = '$name'";
-$result = mysqli_query($db, $sql);
 ```
 
-The input `' OR 1=1 -- ` closes the string early, adds a condition that is true for every row and turns the leftover quote into a comment, so every member comes back. `' UNION SELECT ...` can pull columns, such as password hashes, from other tables.
-
-The fix is a **prepared statement**. The SQL is sent with `?` placeholders and parsed first; the values follow separately and are only ever data, so a quote in the input is just a quote.
+The input `' OR 1=1 -- ` closes the string, adds a condition that is true for every row and comments out the leftover quote, so every member comes back. `' UNION SELECT ...` can pull columns, such as password hashes, from other tables. The fix is a **prepared statement**: the SQL is parsed with `?` placeholders first and the values follow separately, so a quote in the input is just a quote.
 
 ```
-$stmt = mysqli_prepare($db, 'SELECT id, first_name, last_name, email
-                             FROM members WHERE last_name = ?');
+$stmt = mysqli_prepare($conn, 'SELECT id, first_name, last_name, email
+                               FROM members WHERE last_name = ?');
 mysqli_stmt_bind_param($stmt, 's', $name);
 mysqli_stmt_execute($stmt);
 ```
 
-Placeholders stand for values only, so a column name for `ORDER BY` cannot be bound; pick it from an allowlist such as `['date' => 'starts_at', 'aircraft' => 'aircraft_id']`. Escaping by hand misses cases: `mysqli_real_escape_string()` does nothing for a number pasted in without quotes, so `id = 1 OR 1=1` still works. Extra layers limit the damage if a flaw slips through: validate the input first, connect with a **least-privilege** database user that has `SELECT`, `INSERT`, `UPDATE` and `DELETE` but never `DROP` or `GRANT`, and show generic error messages.
+Placeholders stand for values only, so an `ORDER BY` column must come from an allowlist such as `['date' => 'starts_at', 'aircraft' => 'aircraft_id']`. Hand escaping misses cases: `mysqli_real_escape_string()` does nothing for a number pasted in without quotes, so `id = 1 OR 1=1` still works. Limit the damage too: connect with a **least-privilege** database user that has `SELECT`, `INSERT`, `UPDATE` and `DELETE` but never `DROP` or `GRANT`.
 
 !trap Hiding database errors does not fix SQL injection: in **blind SQL injection** the attacker infers data from true or false responses and time delays, so only binding removes the cause.
 
 ## Cross-site scripting (XSS)
-**Cross-site scripting** injects script into a page so that it runs in other users’ browsers as if the site had sent it. The script can read a session cookie that is not `HttpOnly`, change the page or send requests as the victim.
+**Cross-site scripting** injects script into a page so that it runs in other users’ browsers as if the site had sent it.
 
-| Type | Where the script comes from | Example |
+| Type | Where the script comes from | Notes |
 |---|---|---|
-| Stored | Saved by the app, then shown to others | A maintenance description shown to every instructor |
-| Reflected | Bounced straight back from one request | A search page that echoes `?q=` into its heading |
-| DOM-based | Client-side JavaScript writes untrusted data into the page | `innerHTML` set from `location.search` |
+| Stored | Saved by the app, such as an enquiry message or maintenance note, and run for everyone who views the page | The worst case, because it hits admins |
+| Reflected | Sits in a URL and is echoed straight back, such as a search box that prints “Results for ...” | Delivered by a crafted link, so it needs a click |
+| DOM-based | Client-side JavaScript writes untrusted data such as `location.hash` into `innerHTML` | The server never sees it; fix it in JavaScript with `textContent` |
 
-The defence is **output encoding** at the point of output. `htmlspecialchars()` converts `<`, `>`, `&`, `"` and `'` into HTML entities, so injected markup is shown as text and never runs. The module wraps it in an `e()` helper:
+The impact goes beyond cookie theft: the script can act as the victim on the site, deface pages, capture keystrokes or redirect to a phishing page. An `HttpOnly` cookie protects the cookie itself, not the actions.
+
+The slides’ naive `admin/enquiries.php` shows where stored XSS lives. Its query takes no user input, so the SQL is fine; the bug is on the way out:
 
 ```
-function e($value) {
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+while ($row = mysqli_fetch_assoc($result)) {
+    echo '<h2 class="h5">' . $row['name'] . '<\/h2>';
+    echo '<p>' . $row['message'] . '<\/p>';   // stored XSS lives here
 }
 ```
+
+A message containing `<script>...<\/script>` becomes a script tag in the admin’s page, and Bootstrap classes and a login guard do nothing to stop it. The fix is a tiny helper used on every value that reaches the page:
+
 ```
-<h2>Results for <?= e($_GET['q'] ?? '') ?><\/h2>
-<input name="email" value="<?= e($email) ?>">
+// includes/helpers.php
+function e(?string $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+echo '<h2 class="h5">' . e($row['name']) . '<\/h2>';
+echo '<p>' . nl2br(e($row['message'])) . '<\/p>';
 ```
 
-- Encode every echoed value, including database values: binding stops SQL injection but stores a script exactly as typed. An `(int)` cast is also safe, because digits cannot form markup.
-- `ENT_QUOTES` matters in attributes, where `" onfocus="alert(1)` breaks out of a `value` with no tags at all, so `strip_tags()` does not help.
-- Encode on output and never before saving: encoding on input corrupts the stored text for emails or JSON and misses values that arrive by other routes.
-- In JavaScript, write untrusted text with `textContent`, never `innerHTML`.
+- `htmlspecialchars()` turns `<`, `>`, `&`, `"` and `'` into entities the browser displays but never executes.
+- `ENT_QUOTES` escapes both quote styles, so it is safe inside attributes, where `" onfocus="alert(1)` would otherwise break out of a `value` with no tags at all.
+- Always pass the charset: mismatched encodings have been used to bypass escaping.
+- Call `nl2br()` after `e()`, never before, so the `<br>` tags you add survive. `nl2br()` itself encodes nothing.
+- Encode database values too: binding stops SQL injection but stores a script exactly as typed. An `(int)` cast is also safe, because digits cannot form markup.
 
-A **Content Security Policy** (CSP) is a second layer: the browser runs script only from allowed sources, so injected inline script is blocked. `HttpOnly` cookies limit the damage because script cannot read them. Neither replaces encoding.
+### Encoding per output context
+The same value needs a different encoder depending on where it lands:
+
+| Destination | Encoder in PHP | Example |
+|---|---|---|
+| HTML body text | `htmlspecialchars()` with `ENT_QUOTES` | `<p><?= e($message) ?><\/p>` |
+| HTML attribute | `htmlspecialchars()`, and always quote the attribute | `value="<?= e($registration) ?>"` |
+| URL query string | `urlencode()` or `http_build_query()` | `?reg=<?= urlencode($registration) ?>` |
+| Data passed to JavaScript | `json_encode()` with `JSON_HEX_TAG` and `JSON_HEX_AMP` | `const fleet = <?= json_encode($rows, JSON_HEX_TAG) ?>;` |
+| SQL statement | A bound parameter, never string escaping | `mysqli_stmt_bind_param($stmt, 's', $reg)` |
+| Inside a script block or `onclick` | No safe encoder; do not put user data there | Move it to a `data-` attribute and read it in JavaScript |
+
+`JSON_HEX_TAG` replaces every `<` and `>` with a Unicode escape sequence, so a value containing `<\/script>` cannot close the script block early.
+
+### Content Security Policy
+A **Content Security Policy** (CSP) is a response header that tells the browser which origins may supply scripts, styles, images and fetch targets. It is a second layer behind encoding, never a replacement.
+
+- `'self'` means the page’s own origin. Inline `<script>` blocks and `onclick` attributes are blocked unless you allow `'unsafe-inline'`.
+- `script-src 'self' https://cdn.jsdelivr.net` keeps Bootstrap working while refusing an injected script from anywhere else.
+- Any type without its own directive falls back to `default-src`, so `connect-src` must name `https://api.open-meteo.com` or the Week 5 weather widget’s `fetch()` stops.
+- `object-src 'none'`, `base-uri 'self'` and `frame-ancestors 'none'` close older tricks and clickjacking.
+- Roll it out as `Content-Security-Policy-Report-Only` first and read the console before enforcing.
 
 !example A member sets their first name to `<script>alert(1)<\/script>` and the admin members list echoes it unencoded, so it runs for staff: stored XSS, fixed with `e($row['first_name'])`.
 
 ## Cross-site request forgery (CSRF)
-**Cross-site request forgery** tricks a logged-in user’s browser into sending a request they did not intend. Dan is logged in and visits a malicious page whose hidden form submits itself to `/cancel-booking.php`. His browser attaches the `PHPSESSID` cookie automatically, so the server sees a valid session and cancels the booking.
+**Cross-site request forgery** tricks a logged-in user’s browser into sending a request they did not intend. In the slides, a member logged in to Cotswold Aero Hire opens an attacker’s page, a hidden form auto-submits to `book-aircraft.php`, the browser attaches the session cookie, and a booking is created without consent. The attacker never needs to know the cookie.
 
-The defence is an **anti-CSRF token**: a secret, unpredictable value stored in the session, sent in a hidden field by every form that changes data and checked on every POST. The **same-origin policy** stops the attacker’s page reading it, so the forged request fails.
+The primary defence is a **synchroniser token**: one secret per session, embedded in every form the server renders.
 
 ```
-// includes/session.php, straight after session_start()
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+// includes/csrf.php (session_start() has already run)
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
 }
 
-// in each form
-<input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+function csrf_field(): string
+{
+    return '<input type="hidden" name="csrf_token" value="'
+        . e(csrf_token()) . '">';
+}
+// inside any POST form: <?= csrf_field() ?>
+```
 
-// cancel-booking.php, before doing anything else
-if (!hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'] ?? '')) {
-    http_response_code(403);
-    exit('Invalid request.');
+`random_bytes(32)` gives 32 cryptographically secure bytes and `bin2hex()` makes them a 64-character string, whereas `rand()`, `time()` or a hash of the member ID could be guessed. The token lives in the session, so it is tied to this logged-in user, and the **same-origin policy** stops the attacker’s page reading it.
+
+```
+function csrf_verify(): void
+{
+    $sent = (string) ($_POST['csrf_token'] ?? '');
+    $kept = (string) ($_SESSION['csrf_token'] ?? '');
+    if ($kept === '' || !hash_equals($kept, $sent)) {
+        http_response_code(403);
+        error_log('CSRF failure, member ' . ($_SESSION['member_id'] ?? 'guest'));
+        exit('Request rejected.');
+    }
+    unset($_SESSION['csrf_token']);   // rotate after use
+}
+
+// book-aircraft.php
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
+    // validate, clash check, prepared INSERT ...
 }
 ```
 
-`random_bytes()` is cryptographically secure, whereas `rand()`, `time()` or a hash of the member ID can be guessed. `hash_equals()` compares in constant time. Tokens protect forms, which is why cancel and delete actions are POST forms and never links, and `SameSite` cookies add a second layer.
+- `hash_equals()` compares every byte whatever the position of the first difference, so timing leaks nothing.
+- `==` is wrong twice over: it is not constant time, and numeric-looking strings compare numerically.
+- The check **fails closed**: if the session holds no token, the request is refused, so an empty submitted token can never match an empty stored one.
+- 403 Forbidden is the right status; do not redirect silently. Log the failure with the member ID, because it is a sign someone is probing.
+
+`SameSite` cookies back the token up:
+
+- `SameSite=Lax` withholds the session cookie on cross-site POSTs, so a forged booking arrives logged out.
+- Lax still sends the cookie on top-level GET navigations, which is why GET must never change state: cancel and delete are POST forms, never links.
+- `SameSite=Strict` blocks even those, at the cost of links from email arriving logged out.
+- Subdomains count as the same site, so a compromised sibling site can still forge requests.
+- Checking the `Origin` or `Referer` header against your own host, parsed with `parse_url()`, is a cheap third layer. Tokens remain the primary control.
 
 !trap XSS runs the attacker’s script inside your site; CSRF needs no script on your site at all and abuses the cookie the browser sends anyway.
 
-## Broken access control and IDOR
-**Broken access control** lets users act outside their permissions. The commonest form is an **insecure direct object reference** (IDOR): Dan opens `booking.php?id=4`, changes it to `id=5` and sees Ella’s booking. Logging in proves who Dan is; it gives him no right to every row.
+## Broken access control, IDOR and file uploads
+**Broken access control** lets users act outside their permissions. The slides name four forms:
+
+| Form | What happens | Example |
+|---|---|---|
+| IDOR (insecure direct object reference) | The URL carries a record ID and the server never checks the record belongs to this user | `edit-booking.php?id=9` |
+| Missing function-level checks | An admin page is hidden from the nav but not protected in code, so typing the URL works | `admin/members.php` |
+| Parameter tampering | A hidden field or cookie carries role, price or member ID, and the server trusts it | `role=admin` in the POST |
+| Forced browsing | Guessing paths and finding them served; directory listing makes it easy | `/admin/`, `/backup.sql`, `/config.php` |
+
+The rule is **deny by default** and enforce on the server for every request, using the identity in the session, never anything from the request. Logging in proves who a member is; it gives them no right to every row.
 
 ```
-// Vulnerable: any logged-in member can read any booking
-$stmt = mysqli_prepare($db, 'SELECT * FROM bookings WHERE id = ?');
-mysqli_stmt_bind_param($stmt, 'i', $id);
+// edit-booking.php
+require_once 'includes/auth_guard.php';
+$id = (int) ($_GET['id'] ?? 0);
 
-// Fixed: the booking must belong to the member in the session
-$memberId = $_SESSION['member_id'];
-$stmt = mysqli_prepare($db, 'SELECT * FROM bookings WHERE id = ? AND member_id = ?');
-mysqli_stmt_bind_param($stmt, 'ii', $id, $memberId);
+$stmt = mysqli_prepare($conn,
+    'SELECT * FROM bookings WHERE id = ? AND member_id = ?');
+mysqli_stmt_bind_param($stmt, 'ii', $id, $_SESSION['member_id']);
+mysqli_stmt_execute($stmt);
+$booking = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+
+if (!$booking) {
+    error_log('IDOR attempt on booking ' . $id . ' by member ' . $_SESSION['member_id']);
+    http_response_code(404);
+    require 'includes/404.php';
+    exit;
+}
 ```
 
-The vulnerable query is fully parameterised, so prepared statements alone do not prevent IDOR. Take the owner from `$_SESSION`, never from a hidden field or the query string. When no row comes back, respond with 404; repeated 404s on sequential IDs suggest someone probing. Staff-only pages are covered in the Sessions, authentication and role-based access unit.
+- A query with only `WHERE id = ?` is fully parameterised yet still an IDOR, so prepared statements alone do not prevent it.
+- The same `AND member_id = ?` goes on the `UPDATE` and the `DELETE`, not just the `SELECT`, because every request is checked on its own.
+- 404 rather than 403 gives away nothing about whether the ID exists.
+- Hidden fields are as editable as the URL, so look up prices, owners and roles on the server. Staff-only pages are covered in the Sessions, authentication and role-based access unit.
 
-Two file flaws also come from trusting input:
+### File uploads
+| Risk | Control |
+|---|---|
+| Type: `$_FILES['photo']['type']` is sent by the client and can say anything | Sniff the real MIME type with `finfo_file()` and allowlist `image/jpeg` and `image/png` |
+| Name: the client file name can contain `../` or end in `.php` | Never reuse it; generate `bin2hex(random_bytes(16))` and set the extension from the sniffed type |
+| Location: files under the web root can be requested by URL | Store uploads outside the web root, or in a folder where Apache will not execute PHP |
+| Execution: a PHP file uploaded as `photo.jpg` runs if Apache is persuaded to parse it | Serve files through a script with a fixed `Content-Type`, such as `photo.php?id=12` |
+| Size: large files fill the disk | Check `['size']` and `['error']`, and know `upload_max_filesize` and `post_max_size` in `php.ini`; 2 MB is plenty for a photo |
 
-- **Path traversal and local file inclusion**: `include $_GET['page'];` lets `?page=../../../../etc/passwd` display files outside the site. Map allowed names to files with an allowlist instead, such as `['fleet' => 'fleet.php', 'faq' => 'faq.php']`.
-- **Unrestricted file upload**: a “photo” called `shell.php`, uploaded and then requested by URL, runs as code on the server. Check the real file type, allow only expected extensions, rename files randomly and store them where PHP cannot run them.
+The `../` in a file name is **path traversal**. It also appears as **local file inclusion**: `include $_GET['page'];` lets `?page=../../../../etc/passwd` display files outside the site. Map allowed names to files with an allowlist instead, such as `['fleet' => 'fleet.php', 'faq' => 'faq.php']`.
 
-## Validation, errors and security headers
-**Server-side validation** must enforce every rule. HTML attributes such as `required` and `max`, and JavaScript checks, help honest users, but an attacker can remove them in DevTools or send the request with `curl`. Hidden fields are just as editable, so look up prices, owners and roles on the server. Use **allowlist** validation of type, length, format and range with `filter_var()` or `preg_match()`, rather than a **denylist** of “bad” characters that misses variations.
+## Misconfiguration, headers and logging
+| What goes wrong | What to do |
+|---|---|
+| `display_errors` on, so a failed query prints the SQL, the file path and the stack trace | `display_errors=0` and `log_errors=1` in production, with a custom error page |
+| Directory listing enabled, so `/uploads/` and `/sql/` show every file | `Options -Indexes` in `.htaccess`, and an `index.php` in every folder |
+| Default credentials left on phpMyAdmin or the database user | Unique passwords per environment; rotate anything that was ever committed |
+| `config.php` inside the web root, or committed to a public GitHub repository | `config/` above the web root, plus a `.gitignore` that lists it |
+| `phpinfo.php` or `test.php` left on the live server | A deployment checklist that deletes test files |
+| `Server` and `X-Powered-By` headers announcing exact versions | `expose_php=Off`, and remove the `Server` version if the host allows |
 
-| Technique | When | Job |
+Never echo `$e->getMessage()` on a live site: record the detail with `error_log()`, send a 500 status and show a generic message.
+
+Each security header is one `header()` call in PHP or one line in `.htaccess`. Check them with securityheaders.com once the site is on Plesk.
+
+| Header | Value to send | What it prevents |
 |---|---|---|
-| Validation | On input | Reject input that breaks the rules |
-| Prepared statement | At the database | Keep data out of the SQL structure |
-| Output encoding | On output | Stop data being read as HTML or script |
+| `Content-Security-Policy` | `default-src 'self'; object-src 'none'` | Injected scripts and resources from other origins |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | Downgrade to HTTP after the first HTTPS visit |
+| `X-Content-Type-Options` | `nosniff` | The browser guessing a file’s type and running an upload as script |
+| `X-Frame-Options` | `DENY` (or CSP `frame-ancestors 'none'`) | **Clickjacking**: your page framed invisibly over a decoy, so a click lands on your hidden button |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Full URLs with IDs or tokens leaking into other sites’ logs; other origins see only your origin |
+| `Set-Cookie` flags | `Secure; HttpOnly; SameSite=Lax` | Session ID read by script, sent over HTTP or sent cross-site |
 
-SQL errors and stack traces reveal table names, columns and file paths, so never echo `$e->getMessage()` on a live site. Record the detail with `error_log()`, send a 500 status and show a generic message, with `display_errors = Off` in production. Database passwords stay in `config.php` above the web root and out of Git.
+The slides gather these into one shared include, required at the top of `header.php` so every page gets the same protection:
 
-Security headers, sent with `header()` before any output, switch on browser protections:
+```
+// includes/security.php
+$root = dirname(__DIR__, 2);                  // project root, above public/
+require_once $root . '/config/config.php';    // secrets live outside
 
-| Header | Effect | Threat reduced |
-|---|---|---|
-| `Content-Security-Policy` | Script runs only from listed sources | Impact of XSS |
-| `Strict-Transport-Security` | Browser refuses plain HTTP for the site | Interception |
-| `X-Frame-Options: DENY` or CSP `frame-ancestors` | Other sites cannot frame the page | Clickjacking |
-| `X-Content-Type-Options: nosniff` | Browser does not guess a file’s type | Uploads run as script |
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+ini_set('error_log', $root . '/logs/php-error.log');
 
-**Clickjacking** loads your real page in an invisible frame over a decoy, so the user’s click lands on your hidden button.
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+header("Content-Security-Policy: default-src 'self'; "
+    . "script-src 'self' https://cdn.jsdelivr.net; "
+    . "style-src 'self' https://cdn.jsdelivr.net; object-src 'none'");
+```
+
+`dirname(__DIR__, 2)` climbs two levels from `public/includes/` to the project root. `config/` and `logs/` sit beside `public/`, not inside it, so no URL reaches them; add both to `.gitignore` before the first commit. `header()` must run before any output, which is why this is the first require.
+
+**Security logging and monitoring** means logging security events, not just errors:
+
+- Log failed logins, CSRF and access-control failures, and validation failures on IDs.
+- Record who, what, when and from where: member ID, action, timestamp and IP address.
+- Never log passwords, session IDs, tokens or full card numbers.
+- `error_log()` writes to the PHP error log; a `login_attempts` table makes the data queryable.
+- Logs are only useful if someone reads them, so check them after deployment and after any incident.
+- Logs hold personal data, so retention and access are a UK GDPR question.
 
 ## Defence in depth
-**Defence in depth** means several independent layers, so one failure does not become a breach: if validation misses something, the prepared statement still holds, and if injection is found, a least-privilege user cannot drop tables. Relying on attackers not knowing how the site works is **security through obscurity** and is no layer at all.
+**Defence in depth** means several independent layers, so one failure does not become a breach. If validation misses something, the prepared statement still holds; if an echo is not encoded, the CSP still blocks the injected script; if a form is missing its token, `SameSite=Lax` still withholds the cookie. Relying on attackers not knowing how the site works is **security through obscurity** and is no layer at all.
+
+The Week 9 practical hardens the maintenance and lesson-request pages, then tests each fix:
+
+1. Remove the hidden token in DevTools and submit: expect 403.
+2. Paste `<script>alert(1)<\/script>` into a description: expect it to appear as text.
+3. Change `?id=` on `edit-maintenance.php` to another member’s entry: expect 404, because the SELECT, UPDATE and DELETE now include `AND logged_by = ?`.
 
 For a case study, such as a small online shop, group the controls by layer:
 
@@ -11724,15 +12054,17 @@ For a case study, such as a small online shop, group the controls by layer:
 5. Data: card payments handled by a specialist payment provider, backups and UK GDPR compliance.
 6. Operations: generic errors with logging, secrets outside the web root, patching and monitoring of failed logins.
 
+!tip For a code question, name the attack, point to the vulnerable line, then give the fix and a second layer, just as the practical asks you to show an attack you blocked and the exact line that blocked it.
+
 ## Key takeaways
 - Treat all input, including database values, as untrusted; most flaws are data treated as code or a missing server-side check.
-- SQL injection: never concatenate input into SQL; bind every value with `mysqli_prepare()` and `mysqli_stmt_bind_param()`.
-- XSS: encode every echoed value with `htmlspecialchars($v, ENT_QUOTES, 'UTF-8')` at output, and use `textContent` in JavaScript.
-- CSRF: put a `random_bytes()` token from the session in every state-changing form and check it with `hash_equals()`.
-- IDOR: check ownership in the query with the member ID from `$_SESSION`, never from the request.
-- Validate on the server with allowlists; browser checks are for usability only.
-- Log errors privately, show generic messages, and send CSP, HSTS, X-Frame-Options and nosniff headers.
-- Broken Access Control is first in the OWASP Top 10 (2021); defence in depth means independent layers, never obscurity.
+- Validate on the way in for correctness; encode on the way out, choosing the encoder by where the data lands.
+- SQL injection: bind every value with `mysqli_prepare()`, and pick column names from an allowlist.
+- XSS: wrap every echo in `e()`, use `textContent` in JavaScript, and add a CSP as a second layer.
+- CSRF: a `random_bytes()` token in every POST form, checked with `hash_equals()` and failing closed with a 403 and a log entry; `SameSite=Lax` backs it up, and GET never changes state.
+- Access control: deny by default, put `AND member_id = ?` on every SELECT, UPDATE and DELETE using the session’s ID, and answer 404 when no row matches.
+- Uploads: sniff the type with `finfo_file()`, rename randomly and store outside the web root.
+- Turn `display_errors` off, send the security headers from one include, keep secrets and logs outside `public/`, and log security events without passwords or tokens.
 
 === a11y
 title: Accessibility standards
@@ -12604,7 +12936,7 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
         { id: 'web', name: 'HTTP and how the web works', taught: 'Weeks 1 and 6' },
         { id: 'server', name: 'PHP and server-side foundations', taught: 'Week 6' },
         { id: 'data', name: 'Databases, MySQLi and prepared statements', taught: 'Week 7' },
-        { id: 'vulns', name: 'Web threats and mitigations' },
+        { id: 'vulns', name: 'Web threats and mitigations', taught: 'Week 9' },
         { id: 'a11y', name: 'Accessibility standards' },
         { id: 'ethics', name: 'Ethics and legal compliance' },
         { id: 'auth', name: 'Sessions, authentication and role-based access' },
