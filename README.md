@@ -10,9 +10,10 @@ A free, single-page revision app for two UWE Bristol modules:
 ## Features
 
 - **Topic units** that follow the lecture slides, plus extra topics from the module briefs that haven't been taught yet.
-- **Question banks** with about 690 questions: 368 for Forensics and 323 for WebApp, 147 of which are code questions.
+- **Question banks** with about 750 questions: 377 for Forensics and 376 for WebApp, 166 of which are code questions.
 - **Mixed question types** in the style of the Technical Exam, including code reading and code completion.
 - **Forensics Section B practice** with scenario-based multiple-choice questions.
+- **Time trial**: 10 or 20 timed questions. You earn a badge based on how many you get right and how fast you answer. Each module has its own set of eight badges, and a badge track shows your progress towards the top one.
 - **Progress tracking** saved in your browser.
 
 ## Using it
@@ -32,6 +33,23 @@ app-source/
 ├── bank/<module>/      # Question banks, one .txt per unit
 └── build.py            # Bundles everything into one HTML file
 ```
+
+## Building
+
+You need Python 3. From `app-source/`, run:
+
+```bash
+py build.py
+```
+
+This writes `UWE Revision Academy.html` to the parent folder.
+
+## Updating the live site
+
+1. Rebuild with the command above.
+2. Rename `UWE Revision Academy.html` to `index.html`.
+3. Upload it to this repository, replacing the old file, and commit.
+4. GitHub Pages redeploys automatically within a minute or two.
 
 ## Disclaimer
 
