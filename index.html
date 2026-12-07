@@ -691,19 +691,12 @@ input[type="search"]{flex:1 1 260px; min-width:0}
         <div class="pagehead">
           <p class="eyebrow">Time trial</p>
           <h1>Time trial</h1>
-          <p class="lede">Answer as fast as you can. The clock runs while each question is on screen, and your rank depends on both your accuracy and your speed. Code and scenario questions get 50% more time.</p>
+          <p class="lede">Answer 10 questions as fast as you can. The clock runs while each question is on screen, and your rank depends on both your accuracy and your speed. Code and scenario questions get 50% more time. If you stop early, any question you haven’t answered counts as wrong.</p>
         </div>
         <div class="setup">
           <fieldset>
             <legend>Topic</legend>
             <label class="field" for="t-topic"><span class="sr">Topic</span><select id="t-topic"></select></label>
-          </fieldset>
-          <fieldset>
-            <legend>Trial length</legend>
-            <div class="chips" id="t-len">
-              <button class="chip" type="button" data-v="10" aria-pressed="true">10 questions</button>
-              <button class="chip" type="button" data-v="20" aria-pressed="false">20 questions</button>
-            </div>
           </fieldset>
           <div class="startrow">
             <button class="btn primary" id="t-start" type="button">Start the clock</button>
@@ -749,7 +742,7 @@ input[type="search"]{flex:1 1 260px; min-width:0}
           <ol class="rtrack compact" id="t-track-result" aria-label="Badges from lowest to highest"></ol>
           <div class="actions left">
             <button class="btn primary" id="t-again" type="button">Go again</button>
-            <button class="btn ghost" id="t-setup-btn" type="button">Change topic or length</button>
+            <button class="btn ghost" id="t-setup-btn" type="button">Change topic</button>
           </div>
         </div>
         <div class="reviewhead"><h3 id="t-missed-title">Questions you missed</h3></div>
@@ -14828,12 +14821,21 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
     return iconNode(svg);
   }
   const rankName = (id) => ((RANK_THEME[MOD.id] || RANK_THEME.ufce53)[id] || {}).name || id;
-  const T = { list: [], i: 0, right: 0, done: 0, ms: 0, weight: 0, qStart: 0, missed: [], order: [], answered: false, raf: 0, panel: 'setup', len: '10', topic: 'all', last: null };
+  const TRIAL_LEN = 10;
+  const T = { list: [], i: 0, right: 0, done: 0, ms: 0, weight: 0, qStart: 0, missed: [], order: [], answered: false, raf: 0, panel: 'setup', topic: 'all', last: null };
   const qWeight = (q) => (q.kind === 'plain' ? 1 : 1.5);
   function rankFor(acc, pace) { return RANKS.find((r) => acc >= r.acc && pace <= r.pace) || RANKS[RANKS.length - 1]; }
   function fmtClock(ms) { const s = ms / 1000; const m = Math.floor(s / 60); const r = s - m * 60; return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}`; }
+  // Older trials (no `answered` field) recorded n as the number answered, so stopping after one right answer ranked as 100%.
+  // Score those out of 10 instead; trials saved now always score out of the full trial length.
+  const trialOutOf = (t) => (t.answered === undefined ? Math.max(t.n, TRIAL_LEN) : t.n);
+  function trialRankId(t) {
+    if (t.answered !== undefined || t.n >= TRIAL_LEN) return t.rank;
+    return rankFor(pct(t.right, TRIAL_LEN), t.pace).id;
+  }
+  const trialFinished = (t) => (t.answered === undefined ? t.n >= TRIAL_LEN : t.answered >= t.n);
   function bestRankIndex() {
-    const idx = (S.trials || []).map((t) => RANKS.findIndex((r) => r.id === t.rank)).filter((i) => i >= 0);
+    const idx = (S.trials || []).map((t) => RANKS.findIndex((r) => r.id === trialRankId(t))).filter((i) => i >= 0);
     return idx.length ? Math.min(...idx) : -1;
   }
   function showTrialPanel(which) {
@@ -14851,7 +14853,7 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
     sel.value = T.topic;
   }
   function renderTrialSetup() {
-    const n = trialPool().length; const len = Math.min(Number(T.len), n);
+    const n = trialPool().length; const len = Math.min(TRIAL_LEN, n);
     $('#t-match').textContent = n ? `${len} questions, drawn at random from ${n}.` : 'No questions in this topic.';
     $('#t-start').disabled = !n;
     renderRankTrack($('#t-ranks'), null);
@@ -14866,9 +14868,9 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
         el('tbody', null, hist.map((t) => el('tr', null,
           el('td', { text: fmtStamp(t.at) }),
           el('td', { text: t.topic === 'all' ? 'All topics' : (TOPIC[t.topic] ? TOPIC[t.topic].name : t.topic) }),
-          el('td', { class: 'num', text: `${t.right}/${t.n}` }),
+          el('td', { class: 'num', text: `${t.right}/${trialOutOf(t)}${trialFinished(t) ? '' : ' (stopped)'}` }),
           el('td', { class: 'num', text: fmtClock(t.ms) }),
-          el('td', null, TIER_LOOK[t.rank] ? el('span', { class: 'histrank' }, rankBadge(t.rank), rankName(t.rank)) : '–')))));
+          el('td', null, TIER_LOOK[trialRankId(t)] ? el('span', { class: 'histrank' }, rankBadge(trialRankId(t)), rankName(trialRankId(t))) : '–')))));
     }
   }
   // The progress track: lowest badge first, highest last. `now` marks the rank just earned on the results screen.
@@ -14890,7 +14892,7 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
   }
   function startTrial() {
     const pool = trialPool(); if (!pool.length) return;
-    T.list = shuffle(pool).slice(0, Math.min(Number(T.len), pool.length));
+    T.list = shuffle(pool).slice(0, Math.min(TRIAL_LEN, pool.length));
     T.i = 0; T.right = 0; T.done = 0; T.ms = 0; T.weight = 0; T.missed = []; T.answered = false;
     showTrialPanel('session');
     renderTQ();
@@ -14938,10 +14940,12 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
   function finishTrial() {
     cancelAnimationFrame(T.raf);
     if (!T.done) { showTrialPanel('setup'); renderTrialSetup(); scrollToTop($('#t-setup'), true); return; }
-    const acc = pct(T.right, T.done); const pace = T.ms / 1000 / T.weight;
+    // Score out of the whole trial: stopping early leaves the unanswered questions wrong.
+    const total = T.list.length; const stopped = T.done < total;
+    const acc = pct(T.right, total); const pace = T.ms / 1000 / T.weight;
     const rank = rankFor(acc, pace);
     const prevBest = bestRankIndex();
-    const rec = { at: Date.now(), topic: T.topic, n: T.done, right: T.right, ms: Math.round(T.ms), pace: Math.round(pace * 10) / 10, rank: rank.id };
+    const rec = { at: Date.now(), topic: T.topic, n: total, answered: T.done, right: T.right, ms: Math.round(T.ms), pace: Math.round(pace * 10) / 10, rank: rank.id };
     S.trials = (S.trials || []).concat(rec).slice(-60); saveState(true);
     showTrialPanel('summary');
     const ri = RANKS.indexOf(rank);
@@ -14951,16 +14955,17 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
       (prevBest < 0 || ri < prevBest) ? el('span', { class: 'pill done', text: prevBest < 0 ? 'First badge earned' : 'New personal best' }) : null));
     renderRankTrack($('#t-track-result'), rank.id);
     const st = $('#t-stats'); st.textContent = '';
-    [['Score', `${T.right} of ${T.done} (${acc}%)`], ['Total time', fmtClock(T.ms)], ['Average per question', `${(T.ms / 1000 / T.done).toFixed(1)} s`], ['Pace (adjusted)', `${pace.toFixed(1)} s`]]
-      .forEach(([k, v]) => st.append(el('div', null, el('dt', { text: k }), el('dd', { text: v }))));
+    [['Score', `${T.right} of ${total} (${acc}%)`], stopped ? ['Answered', `${T.done} of ${total} (stopped early)`] : null, ['Total time', fmtClock(T.ms)], ['Average per question', `${(T.ms / 1000 / T.done).toFixed(1)} s`], ['Pace (adjusted)', `${pace.toFixed(1)} s`]]
+      .filter(Boolean).forEach(([k, v]) => st.append(el('div', null, el('dt', { text: k }), el('dd', { text: v }))));
     const up = RANKS[ri - 1];
-    let tip = '';
-    if (!up) tip = 'That’s the top rank. Try a different topic or a 20-question trial.';
+    const left = total - T.done;
+    let tip = stopped ? `You stopped after ${T.done} of ${total}, so ${left === 1 ? 'the one you didn’t answer counts' : `the ${left} you didn’t answer count`} as wrong. ` : '';
+    if (!up) tip = 'That’s the top rank. Try to earn it on a different topic.';
     else {
       const needs = [];
-      if (acc < up.acc) needs.push(up.acc === 100 ? 'every answer right' : `${up.acc}% right`);
+      if (acc < up.acc) needs.push(up.acc === 100 ? 'every answer right' : (up.acc === 1 ? 'at least one answer right' : `${up.acc}% right`));
       if (pace > up.pace) needs.push(`a pace of ${up.pace} seconds or less`);
-      tip = `Next badge, ${rankName(up.id)}: you need ${needs.join(' and ')}.`;
+      tip += `Next badge, ${rankName(up.id)}: you need ${needs.join(' and ')}.`;
     }
     $('#t-next-rank').textContent = tip;
     const list = $('#t-missed'); list.textContent = '';
@@ -15454,7 +15459,7 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
       { t: 'Long-term memory', d: 'Get 20 flashcards into box 5.', ok: st.box5 >= 20 },
       { t: 'On a roll', d: 'Study three days in a row.', ok: sk.best >= 3 },
       { t: 'Week streak', d: 'Study seven days in a row.', ok: sk.best >= 7 },
-      { t: 'Against the clock', d: 'Finish a time trial.', ok: (S.trials || []).length > 0 },
+      { t: 'Against the clock', d: 'Finish all 10 questions of a time trial.', ok: (S.trials || []).some(trialFinished) },
       { t: 'Podium', d: `Earn ${rankName('bronze')} or better in a time trial.`, ok: bestRankIndex() >= 0 && bestRankIndex() <= 3 },
       { t: 'Gold standard', d: `Earn ${rankName('gold')} or better in a time trial.`, ok: bestRankIndex() >= 0 && bestRankIndex() <= 1 },
       { t: rankName('lightning'), d: 'Get every answer right at 8 seconds a question or faster.', ok: bestRankIndex() === 0 }
@@ -15633,7 +15638,6 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
     $('#s-new').addEventListener('click', () => { showPracticePanel('setup'); updateMap(); updateMatch(); scrollToTop($('#p-setup'), true); });
     singleSelect($('#m-len'), (v) => { M.preset = MOD.presets.find((p) => p.v === v) || M.preset; });
     singleSelect($('#p-kind'), (v) => { setup.kind = v; updateMatch(); });
-    singleSelect($('#t-len'), (v) => { T.len = v; renderTrialSetup(); });
     $('#t-topic').addEventListener('change', (e) => { T.topic = e.target.value; renderTrialSetup(); });
     $('#t-start').addEventListener('click', startTrial);
     $('#t-again').addEventListener('click', startTrial);
