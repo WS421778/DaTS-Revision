@@ -508,6 +508,87 @@ input[type="search"]{flex:1 1 260px; min-width:0}
 .trialstats dt{font-size:.82rem; color:var(--pencil)}
 .trialstats dd{margin:0; font-weight:700; font-variant-numeric:tabular-nums}
 #t-session .actions{justify-content:space-between; align-items:center}
+/* New-rank celebration: the old badge flips into each next badge in turn, with a burst of sparks */
+.celebrate{--glow:#8b7cf6; text-align:center; padding:34px 22px 28px; overflow:hidden}
+.celebrate h1{margin:0}
+.celebrate .lede{max-width:52ch; margin:10px auto 0; color:var(--pencil)}
+.celstage{position:relative; width:170px; height:170px; margin:26px auto 6px; perspective:700px}
+.celglow{position:absolute; inset:-34px; border-radius:50%; background:radial-gradient(circle, var(--glow) 0%, transparent 66%); opacity:.4; transition:background .5s ease}
+.celbadge{position:absolute; inset:8px; display:block; filter:drop-shadow(0 8px 16px rgba(26,33,48,.35)); transition:transform .35s ease-in, opacity .35s ease-in}
+.celbadge.flipout{transform:rotateY(90deg) scale(.85); opacity:.15}
+.celbadge.flipin{animation:celIn .6s cubic-bezier(.2,1.5,.45,1) both}
+@keyframes celIn{from{transform:rotateY(-90deg) scale(.7); opacity:.15} to{transform:none; opacity:1}}
+.celburst{position:absolute; inset:0; pointer-events:none}
+.celburst i{position:absolute; left:50%; top:50%; width:9px; height:9px; border-radius:2px; background:var(--c); opacity:0; animation:celSpark 1s ease-out var(--d) forwards}
+@keyframes celSpark{0%{transform:translate(-50%,-50%) scale(.5); opacity:1} 100%{transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(1); opacity:0}}
+.celstatus{font-family:var(--mono); font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--pencil); margin:6px 0 0; min-height:1.3em}
+.celstatus.up{color:var(--right); font-weight:700}
+.celname{font-size:1.9rem; font-weight:800; line-height:1.2; color:var(--ink); margin:2px 0 0; min-height:1.2em}
+.celdesc{color:var(--pencil); margin:6px auto 0; max-width:46ch; visibility:hidden; opacity:0; transition:opacity .4s ease}
+.celdesc.shown{visibility:visible; opacity:1}
+.celtrail{list-style:none; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px 30px; margin:22px 0 4px; padding:0}
+.celtrail li{position:relative; width:42px; height:42px; opacity:.35; filter:grayscale(.8); transition:opacity .3s ease, filter .3s ease, transform .3s ease}
+.celtrail li + li::before{content:""; position:absolute; right:calc(100% + 4px); top:50%; width:22px; height:4px; margin-top:-2px; border-radius:2px; background:var(--line)}
+.celtrail li.on{opacity:1; filter:none}
+.celtrail li.on::before{background:var(--nitrile)}
+.celtrail li.now{transform:scale(1.18)}
+.celactions{justify-content:center}
+@media (max-width: 520px){
+  .celtrail{gap:8px 10px}
+  .celtrail li{width:26px; height:26px}
+  .celtrail li + li::before{width:6px; right:calc(100% + 2px)}
+}
+@media (prefers-reduced-motion: reduce){
+  .celbadge{transition:opacity .25s ease}
+  .celbadge.flipout{transform:none; opacity:0}
+  .celbadge.flipin{animation:none}
+  .celburst{display:none}
+  .celtrail li{transition:none}
+}
+
+/* Joke "pay to skip a level" offer. Pay always ends on the "Only joking" screen; nothing is charged. */
+.skiprow{margin:12px 0 0}
+.skiprow:empty{display:none}
+.btn.premium{border-color:#c99419; background:linear-gradient(180deg, #f7d774, #e5b43a); color:#3a2c11}
+.btn.premium:hover{background:linear-gradient(180deg, #f9df8a, #ebbd4a); border-color:#a97a0c}
+.btn.premium .pwstar{font-size:1.05em; line-height:1}
+.paywall{padding:0; border:0; border-radius:16px; width:min(420px, calc(100% - 32px)); background:var(--sheet); color:var(--ink); box-shadow:0 24px 60px -20px rgba(0,0,0,.6)}
+.paywall::backdrop{background:rgba(10,14,22,.62)}
+.pwinner{position:relative; padding:24px 24px 20px; text-align:center}
+.pwclose{position:absolute; top:10px; right:10px; width:40px; height:40px; border-radius:8px; border:0; background:transparent; color:var(--pencil); font-size:1.6rem; line-height:1; cursor:pointer}
+.pwclose:hover{background:var(--sheet-2); color:var(--ink)}
+.pwclose:disabled{opacity:.3; cursor:default}
+.pwbrand{margin:0; font-family:var(--mono); font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; color:var(--pencil)}
+.pwbrand span{color:var(--flag); font-weight:700}
+.pwstage{position:relative; width:92px; height:92px; margin:14px auto 4px}
+.pwbadge{display:block; width:100%; height:100%; filter:grayscale(.85) blur(1.2px); opacity:.55}
+.pwlock{position:absolute; right:-8px; bottom:-6px; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; background:var(--ink); color:var(--bench); box-shadow:0 0 0 3px var(--sheet)}
+.pwlock svg{width:20px; height:20px}
+.paywall h2{margin:6px 0 0; font-size:1.45rem; line-height:1.2}
+.pwlede{margin:8px auto 0; color:var(--pencil); max-width:34ch}
+.pwprice{margin:16px 0 0; display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap}
+.pwprice s{color:var(--pencil)}
+.pwprice strong{font-size:2rem; line-height:1; font-variant-numeric:tabular-nums}
+.pill.pwdeal{background:var(--wrong-soft); color:var(--wrong); font-weight:700}
+.pwtimer{margin:8px 0 0; font-size:.9rem; font-weight:700; color:var(--wrong); font-variant-numeric:tabular-nums}
+.pwperks{list-style:none; margin:16px auto 0; padding:0; display:grid; gap:6px; text-align:left; width:max-content; max-width:100%}
+.pwperks li{display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; align-items:baseline}
+.pwperks li::before{content:"\2713"; color:var(--right); font-weight:700}
+.pwactions{display:grid; gap:8px; margin-top:20px}
+.pwactions .btn{width:100%}
+.btn.pwpay[aria-disabled="true"]{cursor:progress}
+.pwspin{display:inline-block; width:16px; height:16px; border-radius:50%; border:2.5px solid currentColor; border-right-color:transparent; animation:pwSpin .7s linear infinite}
+@keyframes pwSpin{to{transform:rotate(360deg)}}
+.pwsmall{margin:12px 0 0; font-size:.8rem; color:var(--pencil)}
+.pwjoke h2{font-size:1.9rem}
+.pwjoke h2:focus{outline:none}
+.pwjoke p{margin:10px auto 0; max-width:34ch}
+.paywall.joked .pwlock{animation:pwShake .45s ease 2}
+@keyframes pwShake{0%,100%{transform:none} 25%{transform:rotate(-14deg)} 75%{transform:rotate(14deg)}}
+@media (prefers-reduced-motion: reduce){
+  .pwspin{animation:none; border-right-color:currentColor; opacity:.6}
+  .paywall.joked .pwlock{animation:none}
+}
 
 @media (prefers-reduced-motion: reduce){ .flash-inner, .meter span, .track > span{transition:none} }
 </style>
@@ -708,6 +789,7 @@ input[type="search"]{flex:1 1 260px; min-width:0}
         <div class="sheet trackcard">
           <ol class="rtrack" id="t-ranks" aria-label="Badges from lowest to highest"></ol>
           <p class="trackgoal" id="t-goal"></p>
+          <p class="skiprow" id="t-skip"></p>
         </div>
         <div id="t-history-wrap">
           <h2 class="setup-title">Recent trials</h2>
@@ -733,12 +815,32 @@ input[type="search"]{flex:1 1 260px; min-width:0}
         <p class="keys hint">Keys: 1–4 or A–D to answer. The next question appears straight away.</p>
       </div>
 
+      <div id="t-celebrate" class="sheet celebrate" hidden>
+        <p class="eyebrow">New rank</p>
+        <h1 id="cel-title" tabindex="-1">Congratulations!</h1>
+        <p class="lede" id="cel-lede"></p>
+        <div class="celstage" aria-hidden="true">
+          <span class="celglow"></span>
+          <span class="celbadge" id="cel-badge"></span>
+          <span class="celburst" id="cel-burst"></span>
+        </div>
+        <p class="celstatus" id="cel-status"></p>
+        <p class="celname" id="cel-name"></p>
+        <p class="celdesc" id="cel-desc"></p>
+        <ol class="celtrail" id="cel-trail" aria-label="Ranks climbed in this trial"></ol>
+        <p class="sr" id="cel-live" aria-live="polite"></p>
+        <div class="actions celactions">
+          <button class="btn primary" id="cel-done" type="button">See your results</button>
+        </div>
+      </div>
+
       <div id="t-summary" hidden>
         <div class="sheet trialresult">
           <p class="eyebrow">Your rank</p>
           <div class="rankbig" id="t-rank"></div>
           <dl class="trialstats" id="t-stats"></dl>
           <p id="t-next-rank" class="hint"></p>
+          <p class="skiprow" id="t-skip-result"></p>
           <ol class="rtrack compact" id="t-track-result" aria-label="Badges from lowest to highest"></ol>
           <div class="actions left">
             <button class="btn primary" id="t-again" type="button">Go again</button>
@@ -967,6 +1069,44 @@ input[type="search"]{flex:1 1 260px; min-width:0}
   </div>
 </footer>
 <div class="toast" id="toast" role="status" hidden></div>
+
+<!-- A joke "pay to skip a level" offer. Nothing is ever charged and nothing is unlocked:
+     the Pay button always ends on the "Only joking" screen. There are no payment fields. -->
+<dialog class="paywall" id="paywall" aria-labelledby="pw-title">
+  <div class="pwinner">
+    <button class="pwclose" id="pw-close" type="button" aria-label="Close">&times;</button>
+    <p class="pwbrand">Revision Academy <span>Premium</span></p>
+    <div class="pwstage" aria-hidden="true">
+      <span class="pwbadge" id="pw-badge"></span>
+      <span class="pwlock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+    </div>
+    <div id="pw-offer">
+      <h2 id="pw-title">Skip a level</h2>
+      <p class="pwlede" id="pw-lede"></p>
+      <p class="pwprice"><s id="pw-was"></s> <strong id="pw-price"></strong> <span class="pill pwdeal">50% off today</span></p>
+      <p class="pwtimer"><span id="pw-timer-label">Offer ends in</span> <span id="pw-clock">4:59</span></p>
+      <ul class="pwperks">
+        <li>Badge unlocked instantly</li>
+        <li>No revision needed</li>
+        <li>Bragging rights in the group chat</li>
+      </ul>
+      <div class="pwactions">
+        <button class="btn primary pwpay" id="pw-pay" type="button">Pay</button>
+        <button class="btn ghost" id="pw-no" type="button">No thanks, I’ll earn it</button>
+      </div>
+      <p class="pwsmall">One-off payment. Non-refundable. Prices include VAT.</p>
+    </div>
+    <div class="pwjoke" id="pw-joke" hidden>
+      <h2 id="pw-joke-title" tabindex="-1">Only joking!</h2>
+      <p id="pw-joke-text"></p>
+      <p class="hint">Revision Academy is free and always will be.</p>
+      <div class="pwactions">
+        <button class="btn primary" id="pw-ok" type="button">Fine, I’ll revise</button>
+      </div>
+    </div>
+    <p class="sr" id="pw-live" aria-live="polite"></p>
+  </div>
+</dialog>
 
 <script type="text/plain" id="bank-ufce53">
 @ principles
@@ -14840,9 +14980,118 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
   }
   function showTrialPanel(which) {
     T.panel = which;
+    if (which !== 'celebrate') clearCel();
     $('#t-setup').hidden = which !== 'setup';
     $('#t-session').hidden = which !== 'session';
+    $('#t-celebrate').hidden = which !== 'celebrate';
     $('#t-summary').hidden = which !== 'summary';
+  }
+  // New-rank page, shown before the results when a trial beats the module's best badge.
+  // It climbs one tier at a time, so a jump from warmup to steady also shows warmup -> tortoise -> steady.
+  // A first trial starts from the starting badge (restart).
+  const CEL = { timers: [], path: [] };
+  const CEL_HOLD = 1100; const CEL_STEP = 1700; const CEL_FLIP = 350;
+  function clearCel() { CEL.timers.forEach(clearTimeout); CEL.timers = []; }
+  function celLater(ms, fn) { CEL.timers.push(setTimeout(fn, ms)); }
+  function celBurst(id) {
+    const box = $('#cel-burst'); box.textContent = '';
+    if (reduceMotion) return;
+    const look = TIER_LOOK[id]; const cols = [look.fill[0], look.fill[1], look.rim, '#f7d774', '#ffffff'];
+    for (let i = 0; i < 16; i += 1) {
+      const a = (Math.PI * 2 * i) / 16 + Math.random() * 0.3; const d = 85 + Math.random() * 45;
+      box.append(el('i', { style: `--x:${(Math.cos(a) * d).toFixed(0)}px; --y:${(Math.sin(a) * d).toFixed(0)}px; --r:${Math.round(Math.random() * 360)}deg; --d:${(Math.random() * 0.12).toFixed(2)}s; --c:${cols[i % cols.length]}` }));
+    }
+  }
+  function celShow(k, animate) {
+    const r = RANKS[CEL.path[k]]; const last = k === CEL.path.length - 1;
+    const swap = () => {
+      const b = $('#cel-badge'); b.textContent = ''; b.append(rankBadge(r.id));
+      $('#cel-name').textContent = rankName(r.id);
+      const st = $('#cel-status');
+      st.textContent = k === 0 ? (CEL.first ? 'Where you started' : 'Your rank') : (last ? 'Your new rank' : 'Rank up!');
+      st.classList.toggle('up', k > 0);
+      $('#t-celebrate').style.setProperty('--glow', TIER_LOOK[r.id].fill[0]);
+      $$('#cel-trail li').forEach((li, j) => { li.classList.toggle('on', j <= k); li.classList.toggle('now', j === k); });
+      if (last && k > 0) $('#cel-desc').classList.add('shown');
+      if (k > 0) $('#cel-live').textContent = `${last ? 'New rank' : 'Rank up'}: ${rankName(r.id)}.`;
+      if (animate) { b.classList.remove('flipout'); b.classList.add('flipin'); celBurst(r.id); }
+    };
+    if (!animate) { swap(); return; }
+    const b = $('#cel-badge'); b.classList.remove('flipin'); b.classList.add('flipout');
+    celLater(CEL_FLIP, swap);
+  }
+  function celebrateRank(fromIdx, toIdx, first) {
+    clearCel();
+    CEL.path = []; for (let i = fromIdx; i >= toIdx; i -= 1) CEL.path.push(i);
+    CEL.first = first;
+    const from = rankName(RANKS[fromIdx].id); const to = rankName(RANKS[toIdx].id); const steps = CEL.path.length - 1;
+    $('#cel-lede').textContent = `${first ? `Your first trial took you from ${from}` : `You’ve climbed from ${from}`} to ${to}.${steps > 1 ? ` That’s ${steps} ranks in one trial.` : ''}`;
+    // The new rank's description keeps its space from the start (hidden until the last step), so nothing jumps.
+    const desc = $('#cel-desc'); desc.textContent = RANKS[toIdx].d; desc.classList.remove('shown');
+    $('#cel-live').textContent = ''; $('#cel-burst').textContent = '';
+    const trail = $('#cel-trail'); trail.textContent = '';
+    CEL.path.forEach((ri) => trail.append(el('li', null, rankBadge(RANKS[ri].id))));
+    $('#cel-badge').className = 'celbadge';
+    showTrialPanel('celebrate');
+    celShow(0, false);
+    for (let k = 1; k < CEL.path.length; k += 1) celLater(CEL_HOLD + (k - 1) * CEL_STEP, () => celShow(k, true));
+    scrollToTop($('#t-celebrate'), true);
+    $('#cel-title').focus({ preventScroll: true });
+  }
+  // A joke: "pay to skip a level". Nothing is charged and nothing is unlocked. There are no payment
+  // fields, and Pay always ends on the "Only joking" screen. Declining just closes the offer.
+  const SKIP_PRICE = { warmup: [0.99, 1.99], tortoise: [1.99, 3.99], steady: [2.99, 5.99], bronze: [4.99, 9.99], silver: [9.99, 19.99], gold: [19.99, 39.99], lightning: [49.99, 99.99] };
+  const SKIP_STEPS = ['Contacting your bank…', 'Checking your overdraft…', 'Raiding your student loan…'];
+  const PW = { timers: [], tick: 0, left: 0, busy: false };
+  const money = (n) => `£${n.toFixed(2)}`;
+  function renderSkip(box) {
+    box.textContent = '';
+    const best = bestRankIndex(); const to = best < 0 ? RANKS.length - 2 : best - 1;
+    if (to < 0) return;
+    const id = RANKS[to].id;
+    box.append(el('button', { class: 'btn small premium', type: 'button', on: { click: () => openPaywall(id) } },
+      el('span', { class: 'pwstar', 'aria-hidden': 'true', text: '★' }), `Skip to ${rankName(id)} for ${money(SKIP_PRICE[id][0])}`));
+  }
+  function pwClear() { PW.timers.forEach(clearTimeout); PW.timers = []; clearInterval(PW.tick); PW.tick = 0; PW.busy = false; }
+  function pwClock() { const m = Math.floor(PW.left / 60); const s = PW.left % 60; $('#pw-clock').textContent = `${m}:${s < 10 ? '0' : ''}${s}`; }
+  function openPaywall(id) {
+    const dlg = $('#paywall'); if (dlg.open) return;
+    pwClear();
+    const [price, was] = SKIP_PRICE[id]; const name = rankName(id);
+    const b = $('#pw-badge'); b.textContent = ''; b.append(rankBadge(id));
+    $('#pw-title').textContent = `Skip to ${name}`;
+    $('#pw-lede').textContent = `Can’t be bothered revising? Jump straight to ${name} and it goes on your badge track for good.`;
+    $('#pw-was').textContent = money(was); $('#pw-price').textContent = money(price);
+    const pay = $('#pw-pay'); pay.textContent = `Pay ${money(price)}`; pay.removeAttribute('aria-disabled');
+    $('#pw-no').disabled = false; $('#pw-close').disabled = false;
+    $('#pw-joke-text').textContent = `Nobody’s been charged and nothing’s been unlocked. You can’t buy ${name}, so you’ll have to earn it like everyone else.`;
+    $('#pw-offer').hidden = false; $('#pw-joke').hidden = true; $('#pw-live').textContent = '';
+    dlg.setAttribute('aria-labelledby', 'pw-title'); dlg.classList.remove('joked');
+    $('#pw-timer-label').textContent = 'Offer ends in'; PW.left = 299; pwClock();
+    PW.tick = setInterval(() => {
+      PW.left -= 1;
+      if (PW.left < 0) { PW.left = 299; $('#pw-timer-label').textContent = 'Offer extended, just for you. Ends in'; }
+      pwClock();
+    }, 1000);
+    dlg.showModal();
+  }
+  function payPaywall() {
+    if (PW.busy || $('#pw-offer').hidden) return;
+    PW.busy = true; clearInterval(PW.tick);
+    const pay = $('#pw-pay'); pay.setAttribute('aria-disabled', 'true');
+    $('#pw-no').disabled = true; $('#pw-close').disabled = true;
+    SKIP_STEPS.forEach((s, i) => PW.timers.push(setTimeout(() => {
+      pay.textContent = ''; pay.append(el('span', { class: 'pwspin', 'aria-hidden': 'true' }), s);
+      $('#pw-live').textContent = s;
+    }, i * 900)));
+    PW.timers.push(setTimeout(pwJoke, SKIP_STEPS.length * 900 + 200));
+  }
+  function pwJoke() {
+    pwClear();
+    const dlg = $('#paywall'); dlg.classList.add('joked'); dlg.setAttribute('aria-labelledby', 'pw-joke-title');
+    $('#pw-offer').hidden = true; $('#pw-joke').hidden = false; $('#pw-close').disabled = false; $('#pw-live').textContent = '';
+    if (!dlg.open) dlg.showModal();
+    $('#pw-joke-title').focus();
   }
   function trialPool() { return QS.filter((q) => T.topic === 'all' || q.topic === T.topic); }
   function fillTrialTopics() {
@@ -14860,6 +15109,7 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
     const best = bestRankIndex(); const goal = best < 0 ? RANKS[RANKS.length - 1] : RANKS[best - 1];
     $('#t-goal').textContent = best < 0 ? `Finish your first trial to put a badge on the track. Aim for ${rankName('steady')}: ${RANKS[4].d.charAt(0).toLowerCase()}${RANKS[4].d.slice(1)}`
       : (goal ? `Your best is ${rankName(RANKS[best].id)}. Next up, ${rankName(goal.id)}: ${goal.d.charAt(0).toLowerCase()}${goal.d.slice(1)}` : `You hold the top badge, ${rankName('lightning')}. Try to keep it on every topic.`);
+    renderSkip($('#t-skip'));
     const hist = (S.trials || []).slice(-8).reverse();
     $('#t-history-wrap').hidden = !hist.length;
     const tbl = $('#t-history'); tbl.textContent = '';
@@ -14968,10 +15218,14 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
       tip += `Next badge, ${rankName(up.id)}: you need ${needs.join(' and ')}.`;
     }
     $('#t-next-rank').textContent = tip;
+    renderSkip($('#t-skip-result'));
     const list = $('#t-missed'); list.textContent = '';
     T.missed.forEach((m) => list.append(reviewItem(m.q, m.chosen, 'bad')));
     $('#t-missed-title').hidden = !T.missed.length;
-    scrollToTop($('#t-summary'), true);
+    // A new best gets the congratulations page first; the starting badge on a first trial is not a rank-up.
+    const from = prevBest < 0 ? RANKS.length - 1 : prevBest;
+    if (ri < from) celebrateRank(from, ri, prevBest < 0);
+    else scrollToTop($('#t-summary'), true);
   }
 
   // ---------- MOCK EXAM ----------
@@ -15642,6 +15896,14 @@ When traffic grows, **vertical scaling** gives a server more CPU, memory or stor
     $('#t-start').addEventListener('click', startTrial);
     $('#t-again').addEventListener('click', startTrial);
     $('#t-end').addEventListener('click', finishTrial);
+    $('#cel-done').addEventListener('click', () => { showTrialPanel('summary'); scrollToTop($('#t-summary'), true); });
+    const pw = $('#paywall');
+    $('#pw-pay').addEventListener('click', payPaywall);
+    [$('#pw-no'), $('#pw-close'), $('#pw-ok')].forEach((b) => b.addEventListener('click', () => { if (!PW.busy) pw.close(); }));
+    pw.addEventListener('cancel', (e) => { if (PW.busy) e.preventDefault(); }); // no closing mid-"payment", so it always ends on the joke
+    pw.addEventListener('click', (e) => { if (e.target === pw && !PW.busy) pw.close(); }); // backdrop click
+    // If the browser forces it shut mid-"payment" (e.g. Esc pressed twice), reopen on the joke so nobody thinks they paid.
+    pw.addEventListener('close', () => { if (PW.busy) pwJoke(); else pwClear(); });
     $('#t-setup-btn').addEventListener('click', () => { showTrialPanel('setup'); renderTrialSetup(); scrollToTop($('#t-setup'), true); });
     $('#m-start').addEventListener('click', startMock);
     $('#m-prev').addEventListener('click', () => goM(M.i - 1));

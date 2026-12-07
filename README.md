@@ -13,7 +13,7 @@ A free, single-page revision app for two UWE Bristol modules:
 - **Question banks** with about 750 questions: 377 for Forensics and 376 for WebApp, 166 of which are code questions.
 - **Mixed question types** in the style of the Technical Exam, including code reading and code completion.
 - **Forensics Section B practice** with scenario-based multiple-choice questions.
-- **Time trial**: 10 or 20 timed questions. You earn a badge based on how many you get right and how fast you answer. Each module has its own set of eight badges, and a badge track shows your progress towards the top one.
+- **Time trial**: 10 timed questions. You earn a badge based on how many you get right out of 10 and how fast you answer, and stopping early counts the unanswered questions as wrong. Each module has its own set of eight badges, and a badge track shows your progress towards the top one. When you beat your best badge, a congratulations page shows your old badge turning into each new one in turn.
 - **Progress tracking** saved in your browser.
 
 ## Using it
