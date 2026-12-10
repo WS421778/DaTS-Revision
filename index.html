@@ -164,6 +164,8 @@ input[type="date"]{width:100%}
 .pill.started{background:var(--nitrile-soft); color:var(--nitrile); font-weight:700}
 .pill.taught{background:var(--right-soft); color:var(--right); font-weight:700}
 .pill.notyet{background:var(--flag-soft); color:var(--flag); font-weight:700}
+.newtag{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; background:var(--flag); color:#fff; font-size:.68rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; vertical-align:middle; line-height:1.5}
+.umeta .newtag{margin-left:0}
 .pill.lastyear{background:var(--nitrile-soft); color:var(--nitrile); font-weight:700}
 .h2pill{margin-left:10px; vertical-align:4px; font-size:.75rem; font-family:var(--sans); letter-spacing:0}
 .lesson header .umeta{align-items:center; margin:0 0 14px}
@@ -14060,6 +14062,970 @@ S - Epsilon is fixed at 0.5 for the whole of training and on the live line.
 S - The agent learns only from its most recent steps, in order.
 F Critically evaluate the contractor’s design and recommend improvements.
 B RL suits the task because the arm can learn by trial and error in simulation without a labelled dataset; a single frame breaks the Markov property because it cannot show the direction or speed of items on the belt; stacking several consecutive frames, such as four, gives position, direction and speed; rewarding every lift rewards lifting clean items and could teach the arm to lift and drop the same item repeatedly; the agent maximises exactly what is rewarded, so this is a reward hacking risk like the looping boat; the reward should reflect the real goal, rewarding contaminated items removed and penalising clean items taken; a punishment-only scheme would be no better, because doing nothing could become the best strategy; a table indexed by camera frames would explode with the state space and could never generalise to frames it has not seen; a Deep Q-Network using convolutional layers to predict Q-values should replace the table; a fixed epsilon of 0.5 makes half of all actions random, so the agent never fully exploits what it learns; epsilon should decay from about 1 to a floor such as 0.05 during training, with no random exploring on the live line; learning only from recent steps in order causes catastrophic forgetting because consecutive frames are nearly identical; experience replay with random batches, plus a frozen target network, would stabilise training; a simulation that repeats the same items every run risks memorisation like Ms. Pac-Man, so items and positions should vary; the recommendation is stacked frames, a goal-based reward, a small DQN, epsilon decay, replay and a target network, tested safely before live use.
+
+@ nlp
+
+F The NLP pipeline
+B Data acquisition, pre-processing (cleaning, lowercasing, removing emojis and noise), tokenisation, vectorisation, then model training with a neural network or Transformer.
+
+F Four main NLP tasks
+B Classification (spam versus ham), sentiment analysis, translation, and information extraction such as summarisation and search.
+
+F The problem with simple indexing
+B Numbering words (Apple = 1, Banana = 2) wrongly implies numeric relationships between them, as if Banana were twice Apple.
+
+F Character-level versus sub-word tokenisation
+B Character-level has a tiny vocabulary but the model must learn spelling and characters carry no meaning; sub-word balances vocabulary size and meaning and splits unseen words into known pieces.
+
+F The four special tokens
+B `<PAD>` makes sequences equal length; `<UNK>` stands in for unknown words; `<BOS>` and `<EOS>` mark the beginning and end of a sequence.
+
+F The four levels of analysis
+B Morphological (token frequency), syntactic (grammar and structure), semantic (meaning) and pragmatic (context and intent).
+
+F One-hot encoding and the curse of dimensionality
+B Each word is a sparse vector with a single 1; a 10,000-word vocabulary needs 10,000 dimensions, and every word is equally far from every other.
+
+F Dense embeddings
+B Short learned vectors, such as 50 dimensions, trained by gradient descent so that words in similar contexts sit close together, like good and great.
+
+F Why good and bad can sit close in embedding space
+B Antonyms appear in identical sentence structures, and embeddings group words by context.
+
+F Replacing URLs and phone numbers with special tokens
+B Tokens such as `<URL>` and `<PHONE>` keep the fact that a message has a link or number without the model learning thousands of noisy one-off strings.
+
+F BCE versus Cross Entropy Loss
+B Binary cross entropy for two classes, such as spam versus ham; Cross Entropy Loss for more than two classes.
+
+F Bag of Words versus TF-IDF
+B Bag of Words counts frequency or presence; TF-IDF weights words distinctive to a document higher and common words like “the” lower; both ignore order and meaning.
+
+F Truncation versus sliding window
+B For text over the context limit: truncation cuts off the end; a sliding window scores segments and averages the scores.
+
+F Logistic regression
+B A linear classifier despite its name; the sigmoid `S(x) = 1 / (1 + e^-x)` turns its score into a probability between 0 and 1.
+
+F The parts of a CNN for text
+B Embeddings permuted to (batch, embed_dim, seq_len); `Conv1d` filters over 3 words detect local patterns; ReLU; global max pooling keeps the strongest signal; dropout; a linear layer.
+
+F Zero-shot classification with an LLM
+B A system prompt describes the task and the labels, and the LLM classifies with no training data.
+
+Q A council wants to sort incoming emails into “complaint” and “general feedback”. Which NLP task is this?
+A Classification
+x Translation
+x Summarisation
+x Search
+E Sorting text into fixed groups is classification, like spam versus ham. Summarisation and search are information extraction, and translation changes the language.
+
+Q Which order matches the NLP pipeline?
+A Acquire data, pre-process, tokenise, vectorise, train
+x Acquire data, tokenise, train, pre-process, vectorise
+x Pre-process, acquire data, vectorise, tokenise, train
+x Acquire data, vectorise, tokenise, pre-process, train
+E Text is collected, cleaned, split into tokens, turned into numbers, and only then used to train a model. Vectorising before tokenising is impossible because there is nothing to number yet.
+
+Q A developer codes fruit names as Apple = 1, Banana = 2 and Cherry = 3 and feeds the numbers straight into a model. What is the flaw?
+A The numbers imply false relationships, such as Cherry being closer to Banana
+x The vocabulary is too small, so unseen fruit cannot be split up
+x The numbers are too large for a neural network to process
+x Each fruit needs a 1 at a different position to be counted
+E Simple indexing makes the model treat the IDs as quantities with order and distance. Splitting unseen words describes sub-word tokenisation, and a single 1 per vector describes one-hot encoding.
+
+Q Why is sub-word tokenisation the modern standard?
+A It balances vocabulary size and meaning, and splits unseen words into known pieces
+x It has the smallest possible vocabulary, so the model must learn spelling
+x It gives every word in the language its own whole-word token
+x It replaces every unknown word with `<UNK>` so nothing is lost
+E Sub-word tokenisers keep common words whole and split rare ones. The smallest vocabulary and learning spelling describe character-level tokens, and `<UNK>` throws the unknown word away.
+
+Q Two messages in a batch have 6 tokens and 2 tokens. Which token makes them the same length?
+A `<PAD>`
+x `<UNK>`
+x `<EOS>`
+x `<BOS>`
+E `<PAD>` fills short sequences so a batch has equal lengths. `<UNK>` replaces unknown words, and `<BOS>` and `<EOS>` mark where a sequence starts and ends.
+
+Q A model reads “Great, my bin was missed again” as positive because of “Great”. Which level of analysis did it fail at?
+A Pragmatic, because it missed the context and intent
+x Morphological, because it counted the tokens wrongly
+x Syntactic, because it misread the grammar
+x Semantic, because it did not know what “Great” means
+E The words and grammar are read correctly, and “Great” does mean good. The failure is reading intent in context, which is the pragmatic level.
+
+Q A vocabulary has 10,000 words. How many 1s and 0s are in one word’s one-hot vector?
+A One 1 and 9,999 zeros
+x 10,000 ones and no zeros
+x Fifty values, all learned
+x One 1 and 10,000 zeros
+E A one-hot vector is as long as the vocabulary, with a single 1 at the word’s position. Its 10,000 dimensions are the curse of dimensionality. Fifty learned values describes a dense embedding.
+
+Q How many learnable weights does this layer hold?
+K emb = nn.Embedding(10000, 50)
+A 500,000
+x 10,050
+x 10,000
+x 50
+E An embedding is a lookup table with one 50-number row per token, so it has 10,000 × 50 = 500,000 weights. Adding the two numbers gives 10,050.
+
+Q After training, why does “good” end up close to “great” in embedding space?
+A Gradient descent places words used in similar contexts close together
+x The developer sets the vectors of synonyms to the same values
+x One-hot encoding puts related words next to each other in the vocabulary
+x TF-IDF gives both words the same weight in every document
+E Embeddings start random and are learned. Words that appear in similar contexts are pulled together. One-hot vectors are all equally far apart, and TF-IDF weights are not embeddings.
+
+Q A student finds that “good” and “bad” are close neighbours in their embedding space. What is the best explanation?
+A Antonyms appear in identical sentence structures, so they share contexts
+x The embedding was not trained, because opposites always end up far apart
+x The vocabulary is too small, so the two words were merged into one token
+x The words were one-hot encoded, so every pair is the same distance apart
+E Embeddings group words by the contexts they appear in. “The service was good” and “the service was bad” differ by one word, so the vectors end up close. This is normal and does not mean training failed.
+
+Q Why does using GloVe embeddings help a small classifier?
+A It is transfer learning, reusing knowledge learned from huge amounts of text
+x It replaces gradient descent, so the classifier needs no training at all
+x It removes the need for tokenisation, because GloVe reads raw text
+x It shrinks the vocabulary to characters, so the model is smaller
+E Pre-trained embeddings already place words sensibly, so a small dataset does not have to learn this from scratch. The classifier still needs tokenised input and training.
+
+Q What does `clean("Bin NOT emptied!! 5th time")` return?
+K def clean(text):
+K     text = text.lower()
+K     text = re.sub(r'[^a-z\s]', '', text)
+K     return text.strip()
+A `"bin not emptied th time"`
+x `"bin not emptied 5th time"`
+x `"Bin NOT emptied th time"`
+x `"bin not emptied!! th time"`
+E The text is lowercased first, then the regex deletes every character that is not a lowercase letter or whitespace. The digit 5 and both exclamation marks go, leaving “th”. strip() trims only the ends.
+
+Q The embedding output has shape `(32, 20, 50)`. What shape does `embedded.mean(dim=1)` give?
+A `(32, 50)`
+x `(32, 20)`
+x `(20, 50)`
+x `(32, 1)`
+E Dimension 1 is the sequence of 20 tokens, so averaging over it gives one 50-number sentence vector for each of the 32 messages. Averaging over dimension 2 would give (32, 20).
+
+Q A message has two real tokens with values 6 and 2 in one embedding dimension, padded with two `<PAD>` tokens of value 0. What are the plain mean and the masked mean?
+A 2 and 4
+x 4 and 2
+x 4 and 4
+x 2 and 2
+E The plain mean is (6 + 2 + 0 + 0) ÷ 4 = 2, while masking the padding gives (6 + 2) ÷ 2 = 4. Without the mask, padding dilutes short messages.
+
+Q Jack’s classifier’s `forward` ends with `return self.fc(sentence)`. What does it return?
+A Raw logits, with the probability produced by a sigmoid at the output stage
+x Probabilities, because a linear layer always outputs values from 0 to 1
+x Class labels, because the linear layer picks the highest score itself
+x Embeddings, because the sentence vector is passed back unchanged
+E A linear layer outputs unbounded scores, the logits. There is no sigmoid in forward. The spam probability is produced by applying a sigmoid when making predictions.
+
+Q A model sorts GreenBin messages into five categories. Which loss function fits?
+A Cross Entropy Loss
+x Binary cross entropy
+x Mean squared error
+x No loss, because LLMs need none
+E Cross Entropy Loss is for multi-class problems. Binary cross entropy suits two classes, such as spam versus ham.
+
+Q Why replace web links in messages with a `<URL>` token before training a small spam model?
+A It keeps the fact that a link was present without learning noisy one-off strings
+x It hides the links from the model, because links never help detect spam
+x It shortens every message so that no padding is needed
+x It is needed only by huge LLMs, which cannot read links
+E Each URL is different, so the raw strings are noise, but having a link is a useful signal. Small models benefit most from this pre-processing. Huge LLMs are robust to noise.
+
+Q A review is 3,000 tokens long and the model’s context limit is 512. Which strategy uses all of the review?
+A A sliding window that averages the scores across segments
+x Truncation, keeping only the first 512 tokens
+x Padding the review with `<PAD>` up to the limit
+x Replacing the extra tokens with `<UNK>`
+E A sliding window scores each segment and averages them, so nothing is discarded. Truncation cuts off the end, and padding makes text longer, not shorter.
+
+Q Why does Bag of Words see no link between “good” and “great”?
+A It counts words as separate dimensions and ignores meaning and order
+x It removes adjectives during pre-processing to save space
+x It places similar words close together, so they merge into one
+x It weights common words higher than distinctive ones
+E Count vectorisation gives each word its own column, so related words are unrelated features. Placing similar words close describes embeddings, and TF-IDF weights distinctive words higher.
+
+Q Why does TF-IDF give “the” a low weight?
+A It appears in almost every document, so it is not distinctive
+x It is a stop word that TF-IDF deletes before counting
+x It is shorter than three letters, so it gets a penalty
+x It has no embedding vector, so its weight is set to zero
+E The inverse document frequency part lowers the weight of words found across the whole collection. Words frequent in one document but rare elsewhere get high weights.
+
+Q How many bigrams does `ngram_range=(1, 2)` add for the message “bins not emptied today”?
+A 3
+x 4
+x 2
+x 7
+E Four words give three consecutive pairs: “bins not”, “not emptied” and “emptied today”. Four is the unigram count, and seven is unigrams plus bigrams together.
+
+Q What is the sigmoid of 0, `S(0) = 1 / (1 + e^0)`?
+A 0.5
+x 0
+x 1
+x 2
+E e^0 = 1, so S(0) = 1 ÷ 2 = 0.5. The sigmoid squashes large positive scores towards 1 and large negative scores towards 0.
+
+Q Why is the embedding output permuted before the convolution?
+K x = self.embedding(x)
+K x = x.permute(0, 2, 1)
+K x = F.relu(self.conv(x))
+A `Conv1d` expects channels in dimension 1, so the embedding dimensions become the channels
+x It reverses the word order, so the filters read the sentence backwards
+x It removes the padding tokens before the convolution runs
+x It turns the logits into probabilities for each class
+E The embedding gives (batch, seq_len, embed_dim), and Conv1d wants (batch, channels, length). Permuting (0, 2, 1) swaps the last two dimensions.
+
+Q A sequence of 10 tokens enters `nn.Conv1d(50, 100, kernel_size=3)` with no padding. What is the output shape for one message?
+A 100 filters × 8 positions
+x 100 filters × 10 positions
+x 50 filters × 8 positions
+x 3 filters × 100 positions
+E Each of the 100 filters slides over 3 words, giving 10 − 3 + 1 = 8 positions. 50 is the number of input channels, the embedding size.
+
+Q What does `F.max_pool1d(x, x.size(2))` do in the text CNN?
+A Keeps each filter’s strongest signal from anywhere in the sentence
+x Averages every filter’s output to get a sentence vector
+x Randomly switches off neurons to stop memorisation
+x Keeps the first three words and drops the rest
+E Pooling over the full length is global max pooling, so each filter reports its strongest match, such as “not good”, wherever it occurred. Randomly switching off neurons is dropout.
+
+Q A start-up has no labelled data but needs sentiment labels today. What is the most practical option?
+A Zero-shot classification with an LLM and a system prompt
+x A CNN for text trained on their unlabelled messages
+x Logistic regression fitted with `model.fit(X_train, y_train)`
+x Bag of Words counts with no model on top
+E Zero-shot classification needs no training data. A CNN and logistic regression are supervised and need labels y_train.
+
+@ written
+
+F Exam-style: Explain the NLP pipeline and how text is represented, from simple indexing and one-hot encoding to dense embeddings.
+B The pipeline is data acquisition, pre-processing, tokenisation, vectorisation and model training; pre-processing cleans text by lowercasing and removing emojis, HTML and noise; tokenisation can be word-level, character-level or sub-word, which is the modern standard; special tokens such as `<PAD>` and `<UNK>` give equal lengths and handle unknown words; simple indexing wrongly implies numeric relationships between words; one-hot encoding gives a sparse vector with a single 1; with 10,000 words that is 10,000 dimensions, the curse of dimensionality, and all words are equally far apart; dense embeddings map tokens to short vectors such as 50 dimensions; gradient descent places words in similar contexts close, such as good and great; antonyms can also cluster because they share contexts; pre-trained embeddings such as GloVe give transfer learning.
+
+F Exam-style: Explain how a CNN for text classifies sentiment, with reference to the code.
+B Each token ID is looked up in an embedding layer giving (batch, seq_len, embed_dim); the output is permuted (0, 2, 1) so the embedding dimensions are the channels Conv1d expects; `nn.Conv1d(embed_dim, 100, kernel_size=3)` slides 100 filters over three words at a time; each filter acts as a tri-gram detector for local patterns such as “not good”; ReLU is applied to the filter outputs; global max pooling with `F.max_pool1d(x, x.size(2))` keeps each filter’s strongest signal anywhere in the text; dropout switches off neurons in training to stop memorisation; a linear layer maps the 100 values to raw logits per class; Cross Entropy Loss trains it for multi-class sentiment.
+K self.conv = nn.Conv1d(in_channels=embed_dim, out_channels=100, kernel_size=3)
+K x = self.embedding(x).permute(0, 2, 1)
+K x = F.relu(self.conv(x))
+K x = F.max_pool1d(x, x.size(2)).squeeze(2)
+K return self.fc(self.dropout(x))
+
+S GreenBin Recycling receives thousands of customer messages a week by email, web form and social media. It wants them sorted by sentiment so that angry customers are flagged for its support team first. A contractor proposes:
+S - Number every word in a dictionary order (aardvark = 1, abandon = 2 …) and feed the numbers straight into the model.
+S - Delete all emojis, links and phone numbers during cleaning.
+S - Use only two classes, positive and negative.
+S - Average the word vectors of each message including its padding.
+S - Truncate every message to its first 20 words.
+S - Go straight to training a large Transformer from scratch on 2,000 labelled messages.
+F Critically evaluate the contractor’s proposal and recommend improvements.
+B Sentiment analysis suits the task because it classifies emotional tone and can prioritise support tickets by flagging angry customers; dictionary-order numbering is simple indexing, which wrongly implies numeric relationships between words; sub-word tokenisation with learned dense embeddings should replace it, placing similar-context words close together; deleting emojis throws away sentiment, so they should be normalised to a token such as `<EMOJI>`; links and phone numbers should become `<URL>` and `<PHONE>` tokens to keep the fact without the noise; HTML tags from web forms should be removed during cleaning; two classes cannot represent neutral or mixed messages, so neutral and mixed classes, or assigning the dominant sentiment, are needed; with more than two classes the loss should be Cross Entropy Loss instead of BCE; averaging over padding dilutes short messages, so `<PAD>` should be masked before taking the mean; truncating to 20 words loses complaints made late in a message; a sliding window that averages scores across segments keeps all the text; 2,000 messages is too little to train a large Transformer from scratch; a TF-IDF and logistic regression baseline should come first, then a CNN, then Transformers if needed; pre-trained embeddings or a zero-shot LLM with a system prompt give transfer learning without large data; pre-processing matters most if a small model is chosen, because huge LLMs are robust to noise.
+
+@ llm
+
+F Why the Transformer replaced RNNs
+B RNNs read one token at a time with short-term memory and missed long-range dependencies; the 2017 Transformer from “Attention Is All You Need” uses self-attention so every token can look at every other token.
+
+F Embeddings versus attention
+B Embeddings capture how similar words are in general; attention captures the context of tokens in a specific sequence, such as “it” attending to “animal”.
+
+F Encoder and decoder
+B The encoder is the reader and understands the input; the decoder is the writer and generates the output.
+
+F The flow through a Transformer block
+B Embedding layer, then attention layers, then MLP.
+
+F BERT
+B Bidirectional Encoder Representations from Transformers: an encoder-only model, good for classification and context, fine-tuned on your dataset with a classification head.
+
+F Transfer learning
+B Taking a model pre-trained on a large general task, such as BERT, and fine-tuning it on your own dataset for a new task.
+
+F The scaling hypothesis
+B A bigger model with more data gives emergent properties, such as coding and coherent writing, from next-token prediction alone; shown by GPT-3 with 175 billion parameters.
+
+F What ChatGPT added to GPT-3
+B RLHF, fine-tuning the model to give helpful, human-aligned responses.
+
+F Proprietary versus open-weight models
+B Proprietary models such as GPT-4 and Gemini are trained on huge H200 GPU clusters costing billions; open-weight models such as DeepSeek, Llama and Qwen can be run yourself and are increasingly competitive.
+
+F System 1 versus System 2
+B System 1 generates immediately from the weights and can hallucinate; System 2 reasoning models such as DeepSeek R1 and o1 use hidden thought tokens to reason, critique and self-correct before answering.
+
+F Quantisation
+B Lowering parameter precision, such as FP32 to INT8, to run on smaller or edge hardware with less VRAM and faster inference, at a slight accuracy cost.
+
+F RAG and MCP
+B RAG retrieves relevant documents to ground the answer; MCP is a standardised API letting an agent use tools such as reading a file or creating a pull request; both reduce guessing.
+
+F Temperature and zero-shot learning
+B Higher temperature is more creative and varied, lower is more deterministic and logical; zero-shot learning does a task with no task-specific examples, for example sentiment via a system prompt.
+
+F The Era of Experiences
+B Static internet data is reaching its limit, so agentic AI learns from experience; DeepMind’s Dreamer found diamonds in Minecraft by acting, simulating outcomes and reasoning about failure.
+
+Q Why did RNNs struggle with long sentences?
+A Their short-term memory lost early words, missing long-range dependencies
+x They could only process images, not sequences of words
+x They read every word at once, so word order was lost
+x They needed labelled examples for every possible sentence
+E An RNN reads one token at a time and carries a memory that fades, so by the end of a long sentence the start is largely lost. Reading every token at once is what self-attention in the Transformer allows.
+
+Q Which 2017 paper introduced the Transformer?
+A “Attention Is All You Need” from Google Brain
+x “Playing Atari with Deep Reinforcement Learning” from DeepMind
+x “BERT: Bidirectional Encoders” from OpenAI
+x “Scaling Laws for Language Models” from Google Brain
+E Google Brain’s 2017 paper “Attention Is All You Need” introduced the Transformer and its self-attention mechanism. BERT came later and is built on the Transformer’s encoder.
+
+Q A model processes “The animal didn’t cross the street because it was too tired”. Which mechanism links “it” to “animal”?
+A Self-attention, which weights tokens by their context in this sentence
+x Word embeddings, which store the general meaning of “it”
+x Quantisation, which compresses the sentence into fewer tokens
+x Temperature, which picks the most likely referent for “it”
+E Attention captures the context of tokens in a specific sequence, so “animal” gets a high weight when processing “it”. Embeddings capture general word similarity, which cannot say which noun “it” refers to in this particular sentence.
+
+Q What is the difference between embeddings and attention?
+A Embeddings capture general word similarity; attention captures context in one sequence
+x Embeddings capture context in one sequence; attention captures general similarity
+x Embeddings are used only by decoders; attention is used only by encoders
+x Embeddings generate output text; attention reads and understands the input
+E An embedding places similar words close together across all text. Attention works out how much each token matters to the others in the specific sentence being processed. Reading and writing are the encoder and decoder roles.
+
+Q In what order does data flow through a Transformer block?
+A Embedding layer, then attention layers, then MLP
+x Attention layers, then embedding layer, then MLP
+x MLP, then embedding layer, then attention layers
+x Embedding layer, then MLP, then attention layers
+E Tokens are first turned into vectors by the embedding layer, attention then mixes in context from the rest of the sequence, and the MLP processes the result.
+
+Q A student must classify short texts into categories for portfolio Task 1. Which architecture fits best?
+A An encoder with a classification head, such as fine-tuned BERT
+x A decoder alone, generating the category name as free text
+x A full encoder and decoder trained from scratch on the texts
+x An RNN, because it remembers long-range dependencies best
+E Classification needs understanding, not generation, so the encoder (the reader) plus a classification head is enough. BERT is encoder-only and good for classification and context. RNNs are the weaker predecessor.
+
+Q Fine-tuning a pre-trained BERT model on your own labelled dataset is an example of what?
+A Transfer learning
+x Zero-shot learning
+x Quantisation
+x Retrieval Augmented Generation
+E Reusing knowledge from large-scale pre-training for a new task is transfer learning. Zero-shot uses no task-specific examples at all, and quantisation and RAG concern running and grounding a model.
+
+Q What does the B in BERT stand for, and why does it matter?
+A Bidirectional, because it reads context on both sides of each token
+x Binary, because it outputs only two classes
+x Base, because it is the smallest model in its family
+x Batched, because it processes many sentences together
+E BERT is Bidirectional Encoder Representations from Transformers. It is encoder-only and uses context from both directions, which makes it good for classification and understanding context.
+
+Q What did GPT-3 demonstrate about the scaling hypothesis?
+A A bigger model with more data gained emergent abilities such as coding
+x A smaller model with cleaner data beat every larger model
+x Next-token prediction cannot produce coherent long writing
+x Reasoning only appears when hidden thought tokens are added
+E GPT-3, with 175 billion parameters, gained abilities such as coding and coherent writing from next-token prediction alone. Hidden thought tokens belong to later System 2 reasoning models.
+
+Q What did ChatGPT add on top of the base GPT model?
+A RLHF, fine-tuning it to give helpful, human-aligned responses
+x Quantisation, letting it run on a single phone
+x MCP, letting it create GitHub pull requests
+x An encoder, letting it classify text into categories
+E ChatGPT was fine-tuned with reinforcement learning from human feedback so that it answers helpfully instead of just continuing text. MCP and quantisation are separate later techniques.
+
+Q Why can an LLM state a false fact fluently?
+A It is a probabilistic next-token predictor, not a fact lookup
+x Its temperature is always fixed at the maximum value
+x Its encoder cannot read text in both directions
+x It has too few parameters to store any facts
+E An LLM generates likely next tokens based on its training, so a fluent but wrong answer is possible. This is hallucination, which RAG, MCP and reasoning models aim to reduce.
+
+Q Which group lists only open-weight models?
+A DeepSeek, Llama and Qwen
+x GPT-4, Gemini and Llama
+x GPT-4, DeepSeek and Gemini
+x Gemini, Qwen and GPT-4
+E DeepSeek, Llama and Qwen release weights you can run yourself. GPT-4 and Gemini are proprietary models trained on huge H200 GPU clusters costing billions.
+
+Q What is DeepSeek particularly noted for?
+A Innovating on efficiency to get strong results on limited hardware
+x Being the first model to use the Transformer architecture
+x Training on the largest H200 cluster ever built
+x Replacing next-token prediction with rule-based logic
+E DeepSeek is an open-weight model that innovated efficiency on limited hardware. The Transformer dates from Google Brain in 2017, and the largest clusters belong to the proprietary labs.
+
+Q How does a reasoning model such as DeepSeek R1 reduce hallucinations?
+A It generates hidden thought tokens to reason and self-correct before answering
+x It lowers its temperature to zero so every answer is identical
+x It removes the decoder so it can no longer invent text
+x It stores every fact in a lookup table instead of weights
+E System 2 reasoning models use chain of thought: hidden thought tokens let them reason, critique and self-correct before the final answer. System 1 generates immediately from the weights.
+
+Q Which describes System 1 generation in an LLM?
+A Instinctive, immediate output from the weights, which can hallucinate
+x Slow, step-by-step reasoning with hidden thought tokens
+x Retrieval of documents before every answer is produced
+x Calling external tools through a standardised API
+E System 1 is the immediate response straight from the weights. Hidden thought tokens are System 2, retrieval is RAG and tool calling is MCP.
+
+Q How much memory do the weights need in each format?
+K params = 7_000_000_000
+K fp32_gb = params * 4 / 1e9
+K int8_gb = params * 1 / 1e9
+K print(fp32_gb, int8_gb)
+A 28.0 and 7.0
+x 7.0 and 28.0
+x 224.0 and 56.0
+x 28.0 and 14.0
+E FP32 uses 4 bytes per parameter, so 7 billion × 4 = 28 GB, and INT8 uses 1 byte, giving 7 GB. 224 and 56 come from multiplying by bits instead of bytes, and 14 would be 2 bytes per parameter.
+
+Q A 13-billion-parameter model is quantised from FP32 to INT8. Roughly how much memory do the weights need afterwards?
+A 13 GB
+x 52 GB
+x 26 GB
+x 3.25 GB
+E INT8 stores each parameter in 1 byte, so 13 billion parameters need about 13 GB. 52 GB is the FP32 size at 4 bytes each. Quantisation keeps every parameter, so the count does not shrink.
+
+Q Which is a cost of quantising a model from FP32 to INT8?
+A A slight drop in accuracy
+x A large increase in VRAM use
+x Slower inference on the same hardware
+x Fewer parameters in the model
+E Lower precision saves VRAM and speeds up inference, which is why it suits edge hardware. The trade-off is a small loss of accuracy. The number of parameters stays the same.
+
+Q A university assistant keeps guessing students’ attendance. Which fix lets it check the real record?
+A MCP, so the agent can call an attendance tool instead of guessing
+x A higher temperature, so the agent gives more varied answers
+x Quantisation, so the agent fits on a smaller server
+x Zero-shot learning, so the agent needs no examples
+E MCP is a standardised API that lets an agent use tools, such as checking attendance or reading a file. Higher temperature adds variety, not accuracy, and quantisation only changes where the model can run.
+
+Q A model answers policy questions from its training data and often invents details. What does RAG change?
+A It retrieves relevant documents and supplies them with the question
+x It retrains the whole model on the policy documents every night
+x It hides thought tokens so the model can critique itself
+x It converts the model’s weights to 8-bit integers
+E Retrieval Augmented Generation fetches relevant sources at question time so the model answers from them instead of guessing. Hidden thought tokens are chain of thought, and 8-bit weights are quantisation.
+
+Q A developer wants the same factual answer each time a question is asked. Which temperature setting fits?
+A A low temperature, which is more deterministic and logical
+x A high temperature, which is more creative and varied
+x A high temperature, which removes hallucinations entirely
+x A low temperature, which makes the model reason step by step
+E Lower temperature makes the next-token choice more deterministic, suiting factual and repeatable tasks. Higher temperature adds variety. Step-by-step reasoning comes from chain of thought, not temperature.
+
+Q A system prompt tells an LLM to label reviews as positive or negative, with no labelled examples. What is this?
+A Zero-shot learning
+x Transfer learning
+x Fine-tuning
+x Reinforcement learning from human feedback
+E Doing a task with no task-specific examples, using general pre-trained knowledge, is zero-shot learning. Transfer learning and fine-tuning both train further on your own labelled data.
+
+Q How did DeepMind’s Dreamer find diamonds in Minecraft?
+A By acting, simulating outcomes and reasoning about failure before retrying
+x By imitating thousands of videos of human players
+x By reading Minecraft guides scraped from the internet
+x By following hand-written rules for every block type
+E Dreamer is a world model that “dreams” the outcomes of actions, such as standing in lava, and learns from experience. This is the Era of Experiences idea: static internet data is reaching its limit.
+
+@ written
+
+F Exam-style: Explain how the Transformer differs from an RNN, and why BERT fine-tuned with a classification head suits a text classification task.
+B RNNs read one token at a time with short-term memory; they miss long-range dependencies in long sequences; the 2017 Transformer uses self-attention so every token can attend to every other token; embeddings capture general similarity while attention captures context in the specific sequence, such as “it” attending to “animal”; a block flows embedding layer, attention layers, MLP; the encoder reads and understands while the decoder writes; classification needs only the encoder plus a classification head; BERT is an encoder-only, bidirectional model good for classification and context; fine-tuning pre-trained BERT on your dataset is transfer learning, so far less data and compute are needed than training from scratch.
+
+F Exam-style: Explain why LLMs hallucinate and evaluate three ways of reducing it.
+B An LLM is a probabilistic next-token predictor, not a fact lookup; System 1 generation comes straight from the weights and can state false things fluently; RAG retrieves relevant documents and supplies them with the question, so answers are grounded in real sources; MCP is a standardised API that lets an agent use tools such as reading a file or checking attendance instead of guessing; reasoning models such as DeepSeek R1 and o1 use hidden thought tokens to reason, critique and self-correct, reducing hallucinations; reasoning costs extra tokens and time; a lower temperature makes output more deterministic but does not supply missing facts; RAG and MCP are only as good as the sources and tools they connect to.
+
+S GreenBin Recycling wants a chatbot on its website to answer residents’ questions such as which bin an item goes in, collection days and how to report a missed bin. It has a small IT team, a modest budget and holds residents’ addresses. Three options are proposed:
+S - A rule-based chatbot with hand-written answers for common questions.
+S - A hosted proprietary LLM such as GPT-4, given a system prompt about recycling.
+S - A local open-weight model such as Llama, quantised to INT8 and using RAG over GreenBin’s own recycling guides and collection schedules.
+F Critically evaluate the three options and recommend one for GreenBin.
+B A rule-based symbolic chatbot is predictable and never invents an answer, which suits fixed facts like collection days; it fails on any wording or item outside its hand-written rules, so residents asking about unusual items get no help and the small team must keep writing rules; a hosted proprietary LLM handles varied, unexpected wording well using general pre-trained knowledge; with only a system prompt it works zero-shot and has no access to GreenBin’s own schedules; as a probabilistic next-token predictor it may hallucinate the wrong bin or collection day, which damages trust; sending residents’ questions and addresses to an outside provider raises a data protection concern, and running costs depend on the provider; an open-weight model such as Llama can run on GreenBin’s own hardware so data stays in-house; quantising from FP32 to INT8 cuts memory four times, for example 7B parameters from 28 GB to 7 GB, so it fits modest hardware with faster inference, at the cost of a slight drop in accuracy; RAG over GreenBin’s own guides grounds answers in real sources and reduces hallucination; a low temperature keeps answers deterministic and factual; MCP-style tools could later let it log a missed bin report instead of guessing; the recommendation is the local quantised model with RAG, justified by grounded answers, data control and low running cost, with a rule-based fallback or human handover for reports it cannot handle.
+
+@ aiethics
+
+F Artificial general intelligence (AGI)
+B Intelligence able to perform any intellectual task a human can, unlike today’s narrow systems that are each good at a limited set of tasks.
+
+F The three AGI debates from class
+B Ownership (private company or state); access (open source democratises but is risky, or restricted and even classified under military or government control); rights (consensus: still a machine and a tool, self-awareness is speculative).
+
+F Why AI is called an arms race
+B It is likened to nuclear proliferation: whoever gets there first gains a lasting advantage, with the US (OpenAI, Microsoft, Google) racing China.
+
+F The three key companies in the chip supply chain
+B Nvidia (US) designs the chips; TSMC (Taiwan) manufactures them; ASML (Netherlands) is the sole maker of EUV lithography machines for the most advanced chips.
+
+F Model alignment
+B Making an AI’s goals and behaviour match human values; RLHF is a main method, fine-tuning the model towards answers people ranked as better.
+
+F Why alignment is subjective
+B There is no universal set of human values, so a model is aligned to its creator’s or country’s values: Grok as “truth-seeking”, ChatGPT for safety with refusals.
+
+F Dual use
+B The same capability in a foundation model that helps people can also be used to cause harm.
+
+F Ablation
+B Finding the parameters or feature directions that trigger refusals and removing them, which makes a model uncensored.
+
+F The implication of the ablation demo
+B Capable, unaligned models can now run on consumer hardware, and a developer cannot enforce safeguards once open weights are released.
+
+F The three environmental costs of AI
+B Energy (plans to reactivate nuclear plants or build small modular reactors, such as for Project Stargate); water for cooling (about 750,000 gallons for a mid-sized data centre); e-waste from fast hardware cycles (H200 replacing H100).
+
+F Examples of military AI
+B Drone swarms, wingman drones that fly alongside fighter jets, and automated sentry towers; seen as inevitable because “first to the finish line wins”.
+
+F The two sources of algorithmic bias
+B Data availability (some groups have far less data) and historical inequality (the data records past unfair treatment); under-represented groups get worse performance.
+
+F The healthcare algorithm bias case
+B It used past healthcare cost as a proxy for need; less had been spent on Black patients because of access issues, so it wrongly concluded they were healthier.
+
+F Two ways to mitigate bias
+B Data augmentation enlarges the under-represented data; representation sampling or reweighting favours minority classes during training.
+
+Q Which definition of AGI matches the module?
+A Intelligence able to perform any intellectual task a human can
+x A narrow model that beats humans at one specific task
+x Any model with more than a billion parameters
+x A model that has become self-aware and holds rights
+E AGI is general: it can do any intellectual task a human can. Beating humans at one task is still narrow AI, size alone does not make a model general, and self-awareness is speculative and not part of the definition.
+
+Q A council argues that an AGI should be released as open source so that small charities can use it. What is the main counter-argument raised in class?
+A Open access also hands the same capability to anyone who would misuse it
+x Open source models cannot be run without a government licence
+x Open release would make the model self-aware and harder to control
+x Open source models are always less capable than restricted ones
+E Open source democratises access, which is the council’s point, but it is risky because misuse becomes open to anyone. The alternative is restricted access under military or government control, which limits misuse but concentrates power.
+
+Q A student argues that an advanced AGI should have legal rights. What was the class consensus?
+A It is still a machine and a tool, and self-awareness is speculative
+x It should have rights once it passes any intellectual task a human can
+x It should have the same rights as the company that owns it
+x It should have rights only if it is owned by the state
+E The consensus was that AGI remains a machine and a tool. Being able to do any task a human can is the definition of AGI, not proof of self-awareness, which remains speculative.
+
+Q Why is AGI development often likened to nuclear proliferation?
+A It is an arms race where the first to get there gains a lasting advantage
+x It needs uranium to power the chips that train the largest models
+x It is controlled by an international treaty that limits each country
+x It has been abandoned by most countries because of its risks
+E The comparison is about rivalry: the US, through OpenAI, Microsoft and Google, and China are racing to get there first. Nuclear power for data centres is a separate environmental point.
+
+Q A sudden export ban stops ASML selling its machines. Why would this hit advanced chip production so hard?
+A ASML is the sole maker of the EUV lithography machines the most advanced chips need
+x ASML designs the chips that Nvidia then sells under its own name
+x ASML runs the factories in Taiwan that manufacture most chips
+x ASML writes the software that trains the largest AI models
+E The supply chain is fragile because each stage depends on very few companies. Nvidia designs the chips and TSMC in Taiwan manufactures them, but only ASML in the Netherlands makes EUV lithography machines.
+
+Q What is China trying to do in response to the fragile chip supply chain?
+A Build an independent pipeline that avoids relying on ASML and TSMC
+x Buy all of TSMC’s output so that no other country can use it
+x Stop using chips and train AI on ordinary office computers
+x Design its own chips while still relying on ASML and TSMC to make them
+E Relying on ASML and TSMC leaves China exposed, so it is trying to build its own independent pipeline. Keeping ASML and TSMC in the chain would leave the same weak points.
+
+Q A company says its chatbot is “aligned”. What does that mean?
+A Its goals and behaviour have been made to match a chosen set of human values
+x Its answers have been proved objectively correct on every topic
+x Its training data has been checked so that it contains no opinions
+x Its weights have been fixed so that no one can ever change them
+E Alignment matches a model to human values, often with RLHF. Because there is no universal value set, those values are the creator’s choice, so alignment does not make a model objectively correct.
+
+Q How does RLHF help to align a model?
+A People rank answers and the model is fine-tuned towards the preferred ones
+x The model is retrained from scratch on a smaller, cleaner dataset
+x The parameters that trigger refusals are found and removed
+x Extra copies of rare examples are added to the training data
+E RLHF uses human rankings to steer a model away from harmful outputs. Removing refusal directions is ablation, which does the opposite, and adding copies of rare data is data augmentation.
+
+Q Grok is aligned to be “truth-seeking”, while ChatGPT is aligned for safety and refuses harmful requests. What does this show?
+A Alignment is subjective and follows the values its creators chose
+x One of the two models has failed to be aligned at all
+x Alignment only works for models trained in one country
+x Alignment depends on the architecture, not on the developer
+E Both models are aligned, but to different goals. There is no universal set of human values, so alignment reflects the creator’s or country’s choices.
+
+Q A model trained mainly on online forum posts repeats the forums’ common views. Which idea best explains this?
+A A model reflects its training data
+x A model is aligned by its architecture
+x A model becomes self-aware after training
+x A model ablates its own refusals over time
+E Models absorb the views and biases in the data they learn from. Alignment methods such as RLHF are used afterwards to steer behaviour towards chosen values.
+
+Q A foundation model that helps chemistry students revise could also help someone planning harm. What is this property called?
+A Dual use
+x Ablation
+x Alignment
+x Reweighting
+E Dual use means the same capability can help or harm. Ablation is removing refusals, alignment is matching behaviour to values, and reweighting is a bias mitigation.
+
+Q Which description of ablation is correct?
+A Finding and removing the parameters or feature directions that trigger refusals
+x Fine-tuning a model on human rankings so it refuses more harmful requests
+x Removing under-represented groups from a dataset to balance it
+x Deleting old data centre hardware when newer chips are released
+E Ablation targets the parts of a model that cause refusals, leaving it uncensored. Fine-tuning on human rankings is RLHF, which is how refusals are usually learned in the first place.
+
+Q In Jack’s demo, an ablated open 32B model with a malicious system prompt gave dangerous instructions that a guarded model refused. What is the key implication?
+A Capable, unaligned models can now run on consumer hardware
+x Open models can only be ablated inside a large data centre
+x Guarded models such as ChatGPT can no longer refuse anything
+x Ablation makes a model more accurate as well as uncensored
+E Once weights are open, anyone can strip out the safeguards and run the model on their own machine. The guarded model still refused, which is the contrast the demo drew.
+
+Q A town in a dry region objects to a new data centre. Which environmental cost is most relevant?
+A Water for cooling, about 750,000 gallons for a mid-sized data centre
+x E-waste from the chips that are replaced by newer models
+x Noise from the reactors that are built to power the chips
+x Heat from the drones that are used to deliver the hardware
+E Cooling a mid-sized data centre uses roughly an Olympic pool of water, which is a real problem in arid places such as Arizona. E-waste is a cost too, but it is not the local issue in a dry region.
+
+Q Why are there plans to reactivate nuclear plants or build small modular reactors, for example for Project Stargate?
+A Data centres for AI need very large amounts of energy
+x Nuclear reactors are needed to cool the chips with water
+x Small modular reactors manufacture the most advanced chips
+x Reactors are required by law for any military AI project
+E The energy cost of AI is so large that dedicated power sources are planned. Cooling water and chip manufacture are separate parts of the picture.
+
+Q A data centre replaces working H100 chips with H200s after a short time. Which cost does this illustrate?
+A E-waste from fast hardware cycles
+x Water used for cooling
+x Energy used for training
+x Bias in the training data
+E Fast replacement cycles turn working hardware into waste. Energy and water are the other two environmental costs taught in the unit.
+
+Q Why is military AI widely seen as inevitable?
+A No country wants to fall behind, because “first to the finish line wins”
+x International law already requires every army to use AI
+x Military AI is cheaper than any other kind of AI to build
+x Military systems cannot work without AGI being reached first
+E The arms race logic means each country develops military AI so it is not left behind. Examples include drone swarms, wingman drones for fighter jets and automated sentry towers.
+
+Q A plumber says AI only threatens office jobs such as coding. What does the unit suggest?
+A Robotics combined with AGI could also threaten skilled trades
+x Skilled trades are protected because AI cannot be used outdoors
+x Only coding jobs are at risk because AI learns from code
+x Job displacement is limited to the military and data centres
+E Displacement is not only white-collar. Combining robotics with AGI could reach skilled trades such as plumbers and carpenters.
+
+Q A facial recognition system has higher false positive rates for Black and American Indian faces than for White males. What is the most likely cause?
+A Those groups are under-represented in the data, so the model performs worse on them
+x The architecture was too small to recognise faces of any group well
+x The model was aligned with RLHF, which made it refuse some faces
+x The model was ablated, which removed its ability to see skin tone
+E Bias comes from data availability and historical inequality, and under-represented groups get worse performance. A model that is too small would be poor for every group, not unevenly.
+
+Q A healthcare algorithm never received race as an input, yet it wrongly rated Black patients as healthier. How did bias get in?
+A It used past cost as a proxy for need, and less had historically been spent on Black patients
+x It guessed race from the patients’ names and treated each group differently
+x It was trained on images, so skin tone affected its predictions directly
+x It was over-corrected for diversity, which reversed its usual predictions
+E Cost reflected access issues, not health. Because less was spent on Black patients’ care, the proxy carried historical inequality into the model even without a race input. Over-correction is the Google image generation case.
+
+Q An image generator produces historically inaccurate pictures because it was pushed hard towards diversity. What lesson does this teach?
+A A clumsy bias fix can create a new error instead of removing the old one
+x Diversity in training data always lowers a model’s accuracy
+x Image models cannot be biased because they do not use proxies
+x Bias can only be fixed by using a larger model architecture
+E Google’s image generation over-corrected and produced inaccurate images. Bias still needs fixing, but with care and checking, and a larger architecture alone does not solve a data problem.
+
+Q A team wants to reduce bias against a small group in its training data. Which plan fits the module best?
+A Augment that group’s data, reweight it during training, then check error rates per group
+x Switch to a deeper architecture, because bias comes from the model design
+x Remove the small group from the data so the model is not confused by it
+x Ablate the model’s refusals so that it treats every group the same way
+E Bias is a data problem that needs active intervention: data augmentation enlarges under-represented data and reweighting favours minority classes. Removing the group makes performance on it worse, and a better architecture alone does not fix it.
+
+@ written
+
+F Exam-style: Explain what model alignment is, how RLHF supports it, and why alignment is described as subjective.
+B Alignment means making an AI’s goals and behaviour match human values; models reflect their training data, so they absorb its views and biases; RLHF has people rank answers and fine-tunes the model towards the preferred ones; this steers the model away from harmful outputs, which is why RLHF matters for ethical AI; there is no universal set of human values; so a model is aligned to its creator’s or country’s values; Grok is aligned as “truth-seeking”, while ChatGPT is aligned for safety and refuses harmful requests; both are aligned, but to different goals; ablation can remove learned refusals from open models, so alignment is not permanent once weights are released.
+
+F Exam-style: Explain where algorithmic bias comes from and how it can be mitigated, using examples.
+B Bias comes from data availability, where some groups have far less data; it also comes from historical inequality recorded in the data; under-represented groups then get worse performance; facial recognition showed higher false positive rates for American Indian and Black faces than White males; a healthcare algorithm used cost as a proxy for need and wrongly rated Black patients as healthier because less had been spent on their care; Google image generation over-corrected for diversity and produced historically inaccurate images; data augmentation enlarges under-represented data; representation sampling or reweighting favours minority classes during training; bias is a data problem, so a better architecture alone will not fix it; performance should be checked for each group after the fix.
+
+S GreenBin Recycling plans two AI systems. The first is a camera on each bin lorry that runs a model to flag contaminated recycling bins, so crews can leave them unemptied and fine the household. The second is a customer chatbot built on an open foundation model that answers questions about collections and fines.
+S - The bin model was trained on 50,000 images, almost all from two affluent neighbourhoods near the depot.
+S - Accuracy is reported as a single overall figure of 94%.
+S - Both models will be retrained on new GPUs every quarter, with old hardware scrapped, in a rented data centre.
+S - The chatbot uses an open model with no added safeguards, because “it’s only answering bin questions”.
+F Critically evaluate GreenBin’s plans, covering bias, environmental cost and alignment, and recommend improvements.
+B Training images from only two affluent neighbourhoods leave other neighbourhoods under-represented, so the model will likely perform worse there; worse performance means more false contamination flags, leading to unfair missed collections and fines for those households; a single overall accuracy of 94% can hide much worse error rates in under-represented areas, so error rates should be compared for each neighbourhood; data augmentation can enlarge the under-represented data; representation sampling or reweighting can favour the under-represented neighbourhoods during training; bias is a data problem, so collecting more varied images matters more than a bigger architecture; features such as street or bin appearance can act as proxies that carry historical inequality into the model; retraining every quarter on new GPUs adds the energy cost of training; the data centre also uses large amounts of cooling water, about 750,000 gallons for a mid-sized one; scrapping hardware every quarter creates e-waste from fast hardware cycles; GreenBin should retrain only when performance drops and reuse hardware, which also fits its recycling mission; an open foundation model is dual-use, so with no safeguards it could answer harmful requests unrelated to bins; open models can be ablated to remove refusals, so GreenBin should use a model aligned with RLHF and add its own guardrails; alignment is subjective, so GreenBin should define the chatbot’s values, such as accurate, polite and refusing harmful or off-topic requests, and test against them; a human appeal route for fines limits harm from errors in either system.
+
+@ evaluation
+
+F The four cells of a confusion matrix
+B TP: predicted yes and correct; TN: predicted no and correct; FP: predicted yes but wrong, a false alarm; FN: predicted no but wrong, a missed target.
+
+F scikit-learn’s `confusion_matrix` layout for labels 0 and 1
+B True classes on the rows, predictions on the columns, negative class first: `[[TN, FP], [FN, TP]]`.
+
+F Accuracy
+B (TP + TN) / total: the share of all predictions that are correct; easy to explain to non-technical stakeholders.
+
+F Why accuracy misleads on unequal classes
+B The common class dominates the total: predicting “healthy” for everyone when a disease affects 1% scores 99% accuracy while catching no one.
+
+F Precision
+B TP / (TP + FP): of the items the model called positive, how many really were; low precision means many false alarms.
+
+F Recall
+B TP / (TP + FN): of the real positives, how many the model found; it ignores false alarms and focuses on misses.
+
+F The airport scanner example
+B 20 alarms to find 5 real threats gives precision 25%; finding 5 of 10 real threats gives recall 50%, which is unsafe.
+
+F F1 score
+B The harmonic mean of precision and recall, 2 × P × R / (P + R); one number balancing false alarms against misses, heavily penalised if either is near zero.
+
+F Choosing between precision and recall
+B Prioritise recall when a miss is costly; prioritise precision when false alarms are costly; use F1 when both matter.
+
+F Decision threshold
+B Turns a predicted probability into a class; lowering it usually raises recall and lowers precision, and raising it does the reverse.
+
+F ROC curve
+B Plots true positive rate against false positive rate as the threshold moves from 0 to 1; curves nearer the top-left are better.
+
+F AUC
+B The area under the ROC curve, summarising it in one number: Jack’s stacking classifier scored 0.9889 and a KNN 0.7919.
+
+F Perplexity, BLEU and ROUGE
+B Perplexity: how uncertain a language model is about the next word, lower is better; BLEU: translation overlap with a human translation; ROUGE: how much of a human reference summary’s essential information a summary contains.
+
+F Parameters versus hyperparameters
+B Parameters, such as weights, are learned during training; hyperparameters, such as `max_depth` or the learning rate, are set before learning begins.
+
+F Grid search, random search and Bayesian optimisation
+B Grid: brute force over every listed combination; random: random combinations, often more efficient; Bayesian: a probabilistic surrogate model predicts performance and guesses where to search next.
+
+F How a random forest combines its trees
+B Classification by majority vote; regression by averaging the trees’ predictions.
+
+Q A contamination detector flags a clean bottle as contaminated. Which cell of the confusion matrix does this fall in?
+A False positive
+x False negative
+x True positive
+x True negative
+E The model predicted yes (contaminated) and was wrong, which is a false alarm, a false positive. A false negative is the opposite error: a contaminated item predicted clean, a missed target.
+
+Q What does this confusion matrix show about the model’s accuracy?
+K TP = 15   FN = 5
+K FP = 10   TN = 70
+A 85%
+x 75%
+x 70%
+x 60%
+E Accuracy is (TP + TN) / total = (15 + 70) / 100 = 85 / 100. 75% is recall (15 / 20), 70% comes from TN alone, and 60% is precision (15 / 25).
+
+Q Using the matrix shown, what is the model’s precision?
+K TP = 40   FN = 20
+K FP = 10   TN = 930
+A 0.80
+x 0.67
+x 0.97
+x 0.73
+E Precision is TP / (TP + FP) = 40 / 50 = 0.80. 0.67 is recall (40 / 60), 0.97 is accuracy (970 / 1,000), and 0.73 is the F1 score.
+
+Q Using the same matrix, what is the model’s recall?
+K TP = 40   FN = 20
+K FP = 10   TN = 930
+A 0.67
+x 0.80
+x 0.97
+x 0.33
+E Recall is TP / (TP + FN) = 40 / 60 ≈ 0.67, so a third of the real positives were missed. 0.80 is precision, 0.97 is accuracy, and 0.33 is the share that was missed.
+
+Q A model has precision 0.8 and recall 0.5. What is its F1 score, to two decimal places?
+A 0.62
+x 0.65
+x 0.40
+x 0.80
+E F1 = 2 × 0.8 × 0.5 / (0.8 + 0.5) = 0.8 / 1.3 ≈ 0.62. 0.65 is the simple average, which F1 is not: the harmonic mean is pulled towards the smaller value. 0.40 is P × R without the factor of 2 or the division.
+
+Q A model has precision 0.9 and recall 0.1. Why is its F1 score only 0.18 when the simple average is 0.5?
+A F1 is a harmonic mean, so it is heavily penalised when either value is near zero
+x F1 ignores precision, so it simply doubles and rounds the recall value
+x F1 subtracts the false positive rate, which is high for this model
+x F1 is only defined when precision and recall are equal, so it falls back
+E F1 = 2 × 0.9 × 0.1 / (0.9 + 0.1) = 0.18 / 1.0 = 0.18. The harmonic mean is pulled towards the smaller value, so a model cannot hide terrible recall behind excellent precision.
+
+Q An airport scanner sounds 20 alarms during a shift, and 5 of them are real threats. What is its precision?
+A 25%
+x 50%
+x 75%
+x 20%
+E Precision is real threats found divided by all alarms: 5 / 20 = 25%. The scanner is wrong 75% of the time it rings, which is the share of false alarms, not the precision.
+
+Q On another day 10 real threats pass the scanner and it finds 5 of them, with no false alarms. What is its recall, and is it safe?
+A 50%, and it is unsafe because half the threats were missed
+x 100%, and it is safe because it raised no false alarms
+x 50%, and it is safe because every alarm it raised was real
+x 100%, and it is unsafe because precision is undefined
+E Recall is TP / (TP + FN) = 5 / 10 = 50%. Recall ignores false alarms entirely, so having none does not help: half the threats got through. Its precision is 100%, which shows why one metric alone can mislead.
+
+Q A disease affects 1% of patients. A model predicts “healthy” for every patient. What are its accuracy and recall?
+A Accuracy 99% and recall 0%
+x Accuracy 1% and recall 100%
+x Accuracy 99% and recall 99%
+x Accuracy 50% and recall 0%
+E It is right on the 99% who are healthy, so accuracy is 99%, but it finds none of the ill patients, so TP = 0 and recall is 0%. This is the unequal classes trap.
+
+Q GreenBin finds that 3% of items on a line are contaminated. A vendor’s model scores 97% accuracy. What is the most important conclusion?
+A A model that labels everything clean also scores 97%, so accuracy alone proves nothing
+x The model catches 97% of contaminated items, so it is ready to deploy
+x The model must have a precision of 97%, because accuracy and precision match
+x The model is overfitted, because no real model scores above 95%
+E The always-clean baseline is right on the 97% of clean items and finds nothing. The vendor must report recall and precision on the contaminated class. Accuracy of 97% says nothing about how many contaminated items were caught.
+
+Q A model flags 50 items as contaminated with precision 0.6. There were 40 contaminated items in total. What is its recall?
+A 0.75
+x 0.60
+x 0.80
+x 0.50
+E Precision 0.6 of 50 flags means TP = 30. Recall is TP / all real positives = 30 / 40 = 0.75, so 10 were missed. 0.80 would be 40 / 50, which treats every real positive as found.
+
+Q A detector has recall 0.9 on a test set containing 200 contaminated items. How many contaminated items did it miss?
+A 20
+x 180
+x 10
+x 90
+E Recall 0.9 means 0.9 × 200 = 180 found, which are the true positives. The misses are the false negatives: 200 − 180 = 20.
+
+Q This code prints the matrix shown in the comments. What is the precision for class 1?
+K from sklearn.metrics import confusion_matrix
+K print(confusion_matrix(y_true, y_pred))
+K # [[880  20]
+K #  [ 30  70]]
+A 0.78
+x 0.70
+x 0.95
+x 0.97
+E scikit-learn’s layout is [[TN, FP], [FN, TP]], so TN = 880, FP = 20, FN = 30 and TP = 70. Precision is 70 / (70 + 20) = 70 / 90 ≈ 0.78. 0.70 is recall (70 / 100), and 0.95 is accuracy (950 / 1,000).
+
+Q A student reads the top-left cell of a scikit-learn confusion matrix as the true positives. What has gone wrong?
+A The matrix starts with the negative class, so the top-left cell is TN
+x The matrix puts predictions on the rows, so the top-left cell is FP
+x The matrix is sorted by count, so the top-left cell is the largest class
+x The matrix starts with the positive class, so the top-left cell is FN
+E With labels 0 and 1, rows are true classes and columns are predictions, ordered 0 then 1, giving [[TN, FP], [FN, TP]]. Reading TN as TP produces nonsense precision and recall.
+
+Q What does this code print?
+K from sklearn.metrics import recall_score
+K y_true = [1, 1, 1, 1, 0, 0, 0, 0]
+K y_pred = [1, 1, 0, 0, 1, 0, 0, 0]
+K print(recall_score(y_true, y_pred))
+A `0.5`
+x `0.67`
+x `0.625`
+x `0.75`
+E There are 4 real positives and the model finds the first two, so TP = 2 and FN = 2: recall is 2 / 4 = 0.5. 0.67 is precision (2 / 3, with one false positive), and 0.625 is accuracy (5 / 8).
+
+Q A model labels every item on the belt “contaminated”, and 3% of items really are. What are its recall and precision?
+A Recall 100% and precision 3%
+x Recall 3% and precision 100%
+x Recall 100% and precision 100%
+x Recall 0% and precision 3%
+E Every contaminated item is flagged, so there are no misses and recall is 100%. Every flag is counted, so precision is the 3% of flags that are real. Recall ignores false alarms, which is why it can be gamed.
+
+Q Contamination in a bale spoils the whole bale, while a clean item wrongly removed costs very little. Which metric should GreenBin prioritise?
+A Recall, because missed contaminated items are the costly error
+x Precision, because false alarms are the costly error here
+x Accuracy, because it is easiest to explain to the managers
+x Perplexity, because lower uncertainty means fewer misses
+E A missed item is a false negative, and recall is the metric that counts misses. Precision would matter if false alarms were the expensive error. Accuracy is easy to explain but hides the rare class.
+
+Q A team lowers its classifier’s decision threshold from 0.5 to 0.2. What is the usual effect?
+A Recall rises and precision falls, because the model says yes more often
+x Precision rises and recall falls, because the model says yes less often
+x Both rise, because a lower threshold always improves the model
+x Neither changes, because the threshold only affects the ROC curve
+E A lower threshold turns more probabilities into “yes”, so more real positives are found and more false alarms are raised. Raising the threshold does the reverse. The ROC curve plots this trade-off across all thresholds.
+
+Q What does a ROC curve plot?
+A True positive rate against false positive rate as the threshold moves from 0 to 1
+x Precision against recall as the number of training epochs increases
+x Accuracy against the size of the training set for each model
+x Training loss against validation loss as hyperparameters change
+E The ROC curve shows how the true positive rate (recall) and the false positive rate change together across every decision threshold. Curves nearer the top-left are better.
+
+Q Jack’s stacking classifier scored AUC 0.9889 and a KNN scored 0.7919. What does this show?
+A The stacking classifier separates the classes much better across thresholds
+x The KNN is more accurate, because a lower AUC means fewer errors
+x The stacking classifier is 98.89% accurate on every test set
+x The KNN needs a higher threshold to reach the same AUC
+E AUC summarises the whole ROC curve, and closer to 1 is better. The KNN’s flatter curve means more mistakes. AUC is not accuracy, and it covers all thresholds, so changing one threshold does not change it.
+
+Q A team needs to evaluate a model that translates GreenBin’s safety notices into Polish. Which metric fits?
+A BLEU, comparing word and phrase overlap with a professional human translation
+x ROUGE, measuring how much of a reference summary’s information is kept
+x Accuracy, counting how many output sentences exactly match the input
+x Recall, counting how many contaminated notices the model found
+E BLEU grades translation by overlap with a professional human translation. ROUGE is for summaries. Standard accuracy cannot grade generated text, because many different wordings can be equally good.
+
+Q Language model A has perplexity 12 and model B has perplexity 45 on the same text. What does this suggest?
+A A is more confident and accurate at predicting the next word
+x B is more confident, because higher perplexity means more certainty
+x A produces better summaries, because perplexity measures overlap
+x B produces better translations, because perplexity measures overlap
+E Perplexity measures how uncertain a model is about the next word, so lower is better. Overlap with human references is what BLEU (translation) and ROUGE (summaries) measure.
+
+Q Which of these is a hyperparameter, not a parameter?
+A The maximum depth of each tree, set before training starts
+x A weight in a neural network, adjusted during training
+x A bias in a neural network, adjusted during training
+x A coefficient in linear regression, learned from the data
+E Hyperparameters such as `max_depth` are set before learning begins. Weights, biases and regression coefficients are parameters, learned during training.
+
+Q A grid search lists 3 values of `n_estimators`, 4 of `max_depth` and 2 of `bootstrap`, with `cv=5`. How many fits does it run?
+A 120
+x 24
+x 45
+x 9
+E Grid search tries every combination: 3 × 4 × 2 = 24. Each is trained 5 times for cross-validation, so 24 × 5 = 120 fits. 9 adds the values instead of multiplying them, and 45 adds them and then multiplies by 5.
+
+Q Which tuning method builds a probabilistic surrogate model to decide where to search next?
+A Bayesian optimisation
+x Grid search
+x Random search
+x Non-maximum suppression
+E Bayesian optimisation predicts performance with a surrogate model and makes an educated guess about the next combination. Grid search tries every combination, random search tries random ones, and non-maximum suppression removes duplicate detection boxes.
+
+Q A random forest of 7 trees classifies an item: 4 trees say “contaminated” and 3 say “clean”. Another forest of 3 trees predicts a bale’s weight as 10, 12 and 14 kg. What do the two forests output?
+A Contaminated, and 12 kg
+x Clean, and 14 kg
+x Contaminated, and 36 kg
+x Clean, and 12 kg
+E Classification takes the majority vote, so 4 to 3 gives contaminated. Regression averages the trees: (10 + 12 + 14) / 3 = 12 kg. 36 kg is the sum, not the average.
+
+@ written
+
+F Exam-style: Explain precision, recall and F1, and calculate each for a detector with TP = 24, FP = 36, FN = 6 and TN = 934.
+B A confusion matrix splits predictions into TP, TN, FP (false alarms) and FN (misses); precision is TP / (TP + FP), the share of positive predictions that were right; here precision is 24 / 60 = 0.40, so 60% of flagged items were false alarms; recall is TP / (TP + FN), the share of real positives found; here recall is 24 / 30 = 0.80, so 6 targets were missed; F1 is the harmonic mean 2 × P × R / (P + R); here F1 is 0.64 / 1.2 ≈ 0.53; F1 is heavily penalised if either precision or recall is near zero; accuracy is (24 + 934) / 1,000 = 95.8%, lower than the 97% an always-clean model would score; prioritise recall when misses are costly and precision when false alarms are costly.
+
+F Exam-style: Explain the difference between parameters and hyperparameters, and compare three methods for tuning hyperparameters.
+B Parameters such as neural network weights are learned during training; hyperparameters such as `max_depth`, `n_estimators` or the learning rate are set before learning begins; poor hyperparameters can cause overfitting or underfitting; grid search is brute force over every combination of listed values; grid search is thorough but its cost multiplies, for example 3 × 4 × 2 = 24 combinations, or 120 fits with `cv=5`; random search tries random combinations and is often more efficient; Bayesian optimisation builds a probabilistic surrogate model that predicts performance; it uses that model to make an educated guess about where to search next; compare tuned models with a suitable metric such as F1 or AUC, not accuracy alone, when classes are unequal.
+
+S GreenBin Recycling wants a camera system that flags contaminated items on its sorting line. About 3% of items are contaminated, and a contaminated item that reaches a bale can spoil the whole bale.
+S A vendor pitches its detector with these claims:
+S - “Our model is 97% accurate on your line.”
+S - “Accuracy is the only number your managers need to see.”
+S - “We tuned it by trying every seed until the score was highest.”
+S - “Its decision threshold is fixed at 0.5 and cannot be changed.”
+F Critically evaluate the vendor’s claims and recommend how GreenBin should evaluate the detector.
+B 97% accuracy is exactly what a model that labels every item clean would score, because 97% of items are clean; accuracy is dominated by the common class when class sizes are unequal, so it can hide a model that catches no contamination; GreenBin should ask for the confusion matrix, which shows TP, TN, FP and FN and so exactly how the model errs; recall, TP / (TP + FN), shows how much contamination is caught, and is the priority because a miss can spoil a whole bale; precision, TP / (TP + FP), shows how many rejected items were really contaminated, which matters because false alarms waste clean material; F1 combines them as a harmonic mean and is heavily penalised if either is near zero; accuracy is easy for managers to understand, so it can be reported, but only alongside recall and precision; for example a model with TP 24, FN 6, FP 36 and TN 934 has lower accuracy (95.8%) than the always-clean model yet catches 80% of contamination; trying seeds until the score peaks tunes on luck and gives a misleading score, so hyperparameters should be tuned with grid search, random search or Bayesian optimisation on fixed data; a fixed threshold of 0.5 removes GreenBin’s control over the trade-off between misses and false alarms; lowering the threshold usually raises recall at the cost of precision, which suits GreenBin’s costly misses; a ROC curve, plotting true positive rate against false positive rate across thresholds, and its AUC should be used to compare the vendor’s model with alternatives; all metrics should be measured on GreenBin’s own test data containing realistic numbers of contaminated items; the recommendation is to reject the accuracy claim alone and accept the detector only if its recall and precision on contaminated items meet agreed targets.
 </script>
 <script type="text/plain" id="lessons-ufce53">
 === principles
@@ -21252,6 +22218,538 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
 - Q-tables explode with the state space and cannot generalise, so a DQN predicts Q-values with a network, using experience replay and a frozen target network.
 - PPO outputs bounded action probabilities, so it trains more stably than unbounded Q-values; RLHF uses it as its final stage.
 - The agent maximises exactly what you reward, so design rewards against credit assignment problems and reward hacking.
+
+=== nlp
+title: Natural language processing and sentiment analysis
+minutes: 15
+intro: This unit covers natural language processing, the branch of AI that works with human language, and its most common business use, sentiment analysis. It runs from the NLP pipeline and tokenisation through one-hot encoding, embeddings, Bag of Words and TF-IDF to three classifiers: logistic regression, a CNN for text and a zero-shot LLM. Exam questions ask you to trace pre-processing and tensor shapes in code and to choose a sensible model for a text problem.
+outcome: Describe the NLP pipeline and the main NLP tasks
+outcome: Compare simple indexing, character-level and sub-word tokenisation, and explain the special tokens
+outcome: Explain why dense embeddings beat one-hot encoding, Bag of Words and TF-IDF for meaning
+outcome: Trace a PyTorch embedding classifier and a CNN for text, including tensor shapes
+outcome: Choose between logistic regression, a CNN and a zero-shot LLM for a sentiment task
+
+## What NLP is and the pipeline
+**Natural language processing (NLP)** is AI applied to human language. The main tasks are:
+
+- **Classification**: sorting text into groups, such as spam versus ham (genuine messages), or complaints versus feedback.
+- **Sentiment analysis**: detecting the emotional tone of a text.
+- **Translation**: from one language to another.
+- **Information extraction**: pulling out what matters, for example summarisation and search.
+
+Every NLP project follows the same pipeline:
+
+1. **Data acquisition**: collect the text, such as emails, reviews or support messages.
+2. **Pre-processing**: clean the text, for example lowercasing and removing emojis, HTML tags and other noise.
+3. **Tokenisation**: split the text into tokens.
+4. **Vectorisation**: turn tokens into numbers a model can use.
+5. **Model training**: train a neural network or a Transformer on those numbers.
+
+Pre-processing matters most for **small models**. Huge LLMs have seen so much messy text that they are robust to noise, but a small classifier trained on a few thousand messages is easily distracted by it.
+
+### Four levels of analysis
+| Level | Looks at | Example |
+|---|---|---|
+| Morphological | Tokens and how often they appear | “refund” appears 40 times |
+| Syntactic | Grammar and structure | Which word is the subject of the sentence |
+| Semantic | Meaning | “bin” here means a wheelie bin |
+| Pragmatic | Context and intent | “Great, missed again” is a complaint |
+
+Context changes meaning. “Flood Resilient Communities” means communities built to withstand floods. It does not mean flooding communities. Modern LLMs handle this with **attention**, which lets each word take account of the words around it.
+
+## Tokenisation and special tokens
+A model cannot read words, so text must become numbers. The naive approach is **simple indexing**: Apple = 1, Banana = 2, Cherry = 3. This wrongly implies numeric relationships, as if Banana were twice Apple or Cherry were closer to Banana than to Apple.
+
+| Approach | Strength | Weakness |
+|---|---|---|
+| Word-level indexing | Simple | Implies false numeric relationships; unseen words are lost |
+| Character-level | Tiny vocabulary (letters, digits, punctuation) | The model must learn spelling; a single character carries no meaning at input |
+| Sub-word | Balances vocabulary size and meaning | Needs a trained tokeniser |
+
+**Sub-word tokenisation** is the modern standard, used by models such as GPT-4. Common words stay whole and rarer words split into known pieces, so an unseen word such as “unrecyclable” can still be read as “un”, “recycl” and “able”.
+
+**Special tokens** are reserved entries in the vocabulary:
+
+| Token | Purpose |
+|---|---|
+| `<PAD>` | Fills short sequences so every sequence in a batch has equal length |
+| `<UNK>` | Stands in for a word not in the vocabulary |
+| `<BOS>` / `<EOS>` | Marks the beginning and end of a sequence |
+
+For a portfolio project, a useful trick is to replace URLs, phone numbers, sums of money and dates with tokens such as `<URL>`, `<PHONE>`, `<MONEY>` and `<DATE>`. The model keeps the fact that a message contains a link or a price without learning thousands of noisy one-off strings. Spam often contains links and prices, so that fact is a strong signal.
+
+!example A batch holds “bin not collected” (3 tokens) and “thanks” (1 token). Padded to length 3, the second becomes `thanks <PAD> <PAD>`.
+
+## From one-hot vectors to embeddings
+**One-hot encoding** gives each word a vector as long as the vocabulary, with a single 1 at the word’s position and 0 everywhere else. The vectors are **sparse**. With a 10,000-word vocabulary each word needs 10,000 dimensions, which is the **curse of dimensionality**: too many dimensions for the data to fill. Every pair of one-hot vectors is equally far apart, so “good” is no closer to “great” than to “bin”.
+
+**Dense embeddings** map each token to a short vector of real numbers, for example 50 dimensions. The values start random and are learned by **gradient descent**, which places words used in similar contexts close together: “good” sits near “great”. Directions carry relationships too, so the step from “king” to “queen” resembles the step from “man” to “woman”.
+
+!trap Embeddings group words by the contexts they appear in. Antonyms such as “good” and “bad” often sit close together because they appear in identical sentence structures (“the service was good”, “the service was bad”).
+
+An `nn.Embedding(vocab_size, embed_size)` layer is a lookup table with one row per token, so it holds `vocab_size × embed_size` learnable numbers. A 10,000-word vocabulary with 50-dimensional embeddings has 500,000 weights.
+
+**Pre-trained embeddings** such as GloVe or OpenAI’s embeddings have already been learned from huge amounts of text. Starting from them is **transfer learning**: the model reuses knowledge it did not have to learn from your small dataset.
+
+## A spam classifier in PyTorch
+Jack’s spam classifier starts with regex pre-processing:
+
+```
+import re
+def clean(text):
+    text = text.lower()
+    text = re.sub(r'[^a-z\s]', '', text)
+    return text.strip()
+```
+
+`lower()` lowercases, the regex deletes every character that is not a lowercase letter or whitespace (digits, punctuation, emojis), and `strip()` removes spaces at each end. So `"WIN £500 now!!"` becomes `"win  now"`.
+
+```
+class SpamClassifier(nn.Module):
+    def __init__(self, vocab_size, embed_size, num_classes):
+        super().__init__()
+        self.embedding = nn.Embedding(vocab_size, embed_size)
+        self.fc = nn.Linear(embed_size, num_classes)
+
+    def forward(self, x):
+        embedded = self.embedding(x)        # (batch, seq_len, embed_size)
+        sentence = embedded.mean(dim=1)     # (batch, embed_size)
+        return self.fc(sentence)            # raw logits
+```
+
+The embedding layer turns each token ID into a vector. Taking the **mean over dimension 1**, the sequence dimension, averages the word vectors into one **sentence vector**. The linear layer maps it to one score per class.
+
+The forward pass returns raw **logits**, with no sigmoid. The probability of spam is produced at the output stage, by applying a sigmoid (or softmax) when making predictions. For the loss, use **binary cross entropy (BCE)** for two classes and **Cross Entropy Loss** for more than two.
+
+!trap Averaging includes the `<PAD>` vectors, which dilutes short messages. Mask out the padding before taking the mean.
+
+!example A 2-word message padded to 4 tokens: word values 6 and 2, padding 0 and 0. The plain mean is 8 ÷ 4 = 2, while the masked mean over the real words is 8 ÷ 2 = 4.
+
+## Sentiment analysis and text representations
+**Sentiment analysis** classifies the emotional tone of a text: **positive**, **negative**, **neutral** or **mixed**. A mixed text is often assigned its dominant sentiment, or given its own “mixed” class.
+
+Applications include classifying customer feedback, market and brand analysis, **prioritising support tickets** by flagging angry customers, and tracking political or public opinion.
+
+Cleaning for sentiment removes HTML tags and noise. Emojis carry sentiment, so you either remove them or normalise them into a special token such as `<EMOJI>` to keep that value. Text longer than the model’s **context limit** needs one of two strategies:
+
+- **Truncation**: cut off the end. Simple, but anything said late is lost.
+- **Sliding window**: score overlapping segments and average the scores across them.
+
+| Representation | How it works | Limits |
+|---|---|---|
+| Bag of Words (count vectorisation) | Counts each word’s frequency, or just its presence | Ignores order and meaning; high-dimensional; cannot see good ≈ great |
+| TF-IDF | Weights words that are frequent in this document but rare across the collection higher | Still ignores order and meaning |
+| Dense embeddings | Words in similar contexts sit close together | Antonyms can cluster |
+
+**TF-IDF** stands for term frequency × inverse document frequency. Words like “the” and “and” appear in every document, so they get low weights. A word like “missed” that is distinctive to a few complaints gets a high weight. LLMs have largely superseded it, but it remains a robust, fast baseline in scikit-learn.
+
+An **n-gram** is a run of n consecutive words. Unigrams are single words and bigrams are pairs, so “bin not emptied” has 3 unigrams and 2 bigrams (“bin not”, “not emptied”). Bigrams recover a little word order, such as “not good”.
+
+## Three sentiment models
+**A) Logistic regression.** Despite the name, it is a **linear classifier**. A weighted sum of the features goes through the **sigmoid**, `S(x) = 1 / (1 + e^-x)`, which squashes any number to a probability between 0 and 1. `S(0) = 0.5`, large positive scores approach 1 and large negative scores approach 0.
+
+```
+model = Pipeline([
+    ('tfidf', TfidfVectorizer(lowercase=True, ngram_range=(1, 2))),
+    ('clf', LogisticRegression())
+])
+model.fit(X_train, y_train)
+```
+
+`ngram_range=(1, 2)` uses unigrams and bigrams. This is a strong, simple baseline.
+
+**B) A CNN for text.** Embeddings feed a 1D convolution:
+
+```
+x = self.embedding(x)               # (batch, seq_len, embed_dim)
+x = x.permute(0, 2, 1)              # (batch, embed_dim, seq_len)
+x = F.relu(self.conv(x))            # conv = nn.Conv1d(embed_dim, 100, kernel_size=3)
+x = F.max_pool1d(x, x.size(2))      # global max pooling
+x = self.dropout(x.squeeze(2))      # (batch, 100)
+return self.fc(x)                   # fc = nn.Linear(100, num_classes)
+```
+
+`Conv1d` expects channels in dimension 1, so the embedding output is **permuted** `(0, 2, 1)` to make the embedding dimensions the channels. There are 100 filters, each sliding over 3 words at a time (tri-grams), so they detect **local patterns** such as “not good”. With no padding, a kernel of 3 over `L` tokens gives `L − 2` positions. **Global max pooling** over the whole sequence keeps each filter’s strongest signal, wherever it occurred, leaving 100 numbers for the linear layer. **Dropout** randomly switches off neurons during training so the network cannot memorise the training data.
+
+**C) Foundation models.** An LLM, called through an API or run locally, can do **zero-shot classification** with no training data. A system prompt such as “You are a sentiment analysis system. Classify the input as positive, negative or neutral” is enough.
+
+!tip Model selection: start simple with a TF-IDF and logistic regression baseline, move to a CNN, then use Transformers for state-of-the-art results.
+
+Other terms to review: **padding**, **transfer learning** and **RLHF**, which aligns a model using a reward model trained on human preferences.
+
+## Key takeaways
+- The NLP pipeline is acquisition, pre-processing, tokenisation, vectorisation, then model training.
+- Sub-word tokenisation is the modern standard and splits unseen words into known pieces.
+- `<PAD>`, `<UNK>`, `<BOS>` and `<EOS>` handle equal lengths, unknown words and sequence boundaries.
+- One-hot vectors are sparse and huge; dense embeddings place similar-context words close together.
+- Bag of Words and TF-IDF ignore word order and meaning but make fast baselines.
+- Models return logits; use BCE for binary and Cross Entropy Loss for multi-class problems.
+- A text CNN uses `Conv1d` filters as n-gram detectors and global max pooling for the strongest signal.
+- Start with TF-IDF and logistic regression, then a CNN, then Transformers or zero-shot LLMs.
+
+=== llm
+title: Transformers and large language models
+minutes: 11
+intro: This unit covers the Transformer architecture and the large language models built on it, from self-attention and BERT through GPT-3, RLHF and reasoning models to quantisation, RAG and MCP. It matters for the portfolio, where Task 1 fine-tunes an encoder for classification, and for the exam, where you may be asked to critically evaluate an LLM against an older rule-based chatbot for a scenario.
+outcome: Explain why the Transformer replaced RNNs and what self-attention adds beyond embeddings
+outcome: Describe the encoder and decoder, and why BERT suits classification through transfer learning
+outcome: Outline how GPT-3, the scaling hypothesis and RLHF led to ChatGPT
+outcome: Compare proprietary and open-weight models, and System 1 generation with System 2 reasoning
+outcome: Calculate the memory saved by quantisation and explain RAG, MCP, temperature and zero-shot learning
+outcome: Critically evaluate a rule-based chatbot against an LLM for a given scenario
+
+## From RNNs to the Transformer
+Before 2017, sequences such as sentences were handled by **recurrent neural networks (RNNs)**. An RNN reads one token at a time and carries a memory forward, but that memory is short-term. By the end of a long sentence it has largely lost the start, so it misses **long-range dependencies** between words far apart.
+
+In 2017 Google Brain published the paper **“Attention Is All You Need”**, which introduced the **Transformer**. Its key idea is **self-attention**, which lets every token look directly at every other token in the sequence.
+
+### Embeddings versus attention
+An **embedding** captures how similar words are **in general**, across all text. **Attention** captures the **context of tokens in a specific sequence**: how much each token matters to another in this sentence.
+
+!example In “The animal didn’t cross the street because it was too tired”, attention gives “animal” a high weight when the model processes “it”, so it knows what “it” refers to.
+
+An embedding alone cannot do this, because the general meaning of “it” says nothing about which noun it points to here.
+
+## Encoders, decoders and BERT
+The original Transformer has two halves.
+
+| Part | Role | Job |
+|---|---|---|
+| Encoder | The reader | Understands the input |
+| Decoder | The writer | Generates the output |
+
+Inside, a Transformer block flows in a fixed order: **embedding layer → attention layers → MLP**. The embedding layer turns tokens into vectors, attention mixes in context from the rest of the sequence, and the MLP (a standard dense network) processes the result.
+
+For **classification**, such as portfolio Task 1, you do not need to generate text, so you only need the **encoder** with a **classification head** on top. Jack recommends **BERT** (Bidirectional Encoder Representations from Transformers). BERT is **encoder-only**, reads context in both directions, and is good for classification and understanding context.
+
+You do not train BERT from scratch. You take the pre-trained model and **fine-tune** it on your own dataset. Reusing knowledge learned on one large task for a new task is **transfer learning**.
+
+!tip For a classification task, name the encoder, the classification head and fine-tuning as transfer learning. A decoder is only needed when the model must write output.
+
+## The rise of large language models
+GPT-1 and GPT-2 were weak. **GPT-3**, with **175 billion parameters**, demonstrated the **scaling hypothesis**: a bigger model trained on more data showed **emergent properties**, such as writing code and coherent long text, even though it was only ever trained on **next-token prediction**. Nobody trained it specifically to code.
+
+**ChatGPT** added **RLHF** (reinforcement learning from human feedback), fine-tuning the model to give helpful, human-aligned responses instead of simply continuing text.
+
+At heart, an LLM is a **probabilistic next-token predictor**. It picks likely next tokens based on its training. It does not look facts up, which is why it can produce fluent text that is wrong.
+
+### Proprietary and open models
+
+| Type | Examples | Notes |
+|---|---|---|
+| Proprietary (closed) | GPT-4, Gemini | Trained on huge H200 GPU clusters costing billions; used through the provider |
+| Open source / open weights | DeepSeek, Llama, Qwen | Weights can be downloaded and run yourself; increasingly competitive |
+
+DeepSeek is notable for innovating on **efficiency**, getting strong results from limited hardware.
+
+## System 1 and System 2
+Standard generation is **System 1** thinking: instinctive and immediate, produced straight from the model’s weights. It is fast but can **hallucinate**, confidently stating things that are false.
+
+**Reasoning models**, such as DeepSeek R1 and OpenAI o1, add **System 2** thinking through **chain of thought**. They generate hidden **thought tokens** to reason, critique their own work and self-correct **before** giving the answer. This reduces hallucinations, at the cost of generating more tokens first.
+
+| | System 1 | System 2 |
+|---|---|---|
+| How | Immediate generation from weights | Chain of thought with hidden thought tokens |
+| Strength | Fast | Reasons, critiques and self-corrects |
+| Weakness | Can hallucinate | Slower, more tokens |
+
+## Running and controlling LLMs
+### Quantisation
+**Quantisation** lowers the precision of a model’s parameters, for example from 32-bit floating point (4 bytes each) to 8-bit integers (1 byte each). This lets a model run on smaller or **edge** hardware, using **less VRAM** and giving **faster inference**, with a **slight drop in accuracy**.
+
+```
+7B params × 4 bytes (FP32) = 28 GB
+7B params × 1 byte  (INT8) =  7 GB
+```
+
+!trap Quantisation does not reduce the number of parameters. The model keeps all 7 billion; each one is stored with fewer bits.
+
+### Reducing hallucinations: RAG and MCP
+- **RAG (Retrieval Augmented Generation)**: relevant documents are retrieved and given to the model with the question, so it answers from real sources instead of guessing from its weights.
+- **MCP (Model Context Protocol)**: a standardised API that lets an agent use tools, such as reading a file, checking attendance or creating a GitHub pull request, so it acts on real data instead of guessing.
+
+### Temperature
+**Temperature** controls how random the next-token choice is. **Higher** temperature gives more creative, varied output. **Lower** temperature gives more deterministic, logical output, which suits factual or repeatable tasks.
+
+### Zero-shot learning
+**Zero-shot learning** is doing a task with **no task-specific examples**, relying on general pre-trained knowledge. For example, a system prompt can tell an LLM to label reviews as positive or negative without showing it a single labelled review.
+
+## The future and critical evaluation
+Jack describes a coming **“Era of Experiences”**. Static internet data is reaching its limit, so the next gains come from **agentic AI** that learns from its own experience. DeepMind’s **Dreamer** world model found diamonds in Minecraft by acting, **simulating (“dreaming”) outcomes** and reasoning about failure, such as not standing in lava, before retrying. It did not learn by imitating videos. This is seen as a step towards AGI.
+
+### Rule-based chatbots versus LLMs
+A critically-evaluate question might compare an older **rule-based symbolic AI chatbot** with a modern LLM.
+
+| | Rule-based chatbot | LLM |
+|---|---|---|
+| Behaviour | Follows hand-written rules | Predicts likely next tokens |
+| Strengths | Predictable, never invents an answer | Handles varied, unexpected wording |
+| Weaknesses | Fails on anything outside its rules | Can hallucinate |
+
+A good answer links each point to the scenario, identifies weaknesses in each option and ends with a **justified recommendation**.
+
+## Key takeaways
+- RNNs had short-term memory; the 2017 Transformer used self-attention to capture long-range dependencies.
+- Embeddings capture general word similarity; attention captures context in a specific sequence.
+- The encoder reads and the decoder writes; classification needs only an encoder, such as BERT, fine-tuned by transfer learning.
+- GPT-3’s 175 billion parameters showed the scaling hypothesis; ChatGPT added RLHF.
+- LLMs are probabilistic next-token predictors; System 2 reasoning models use chain of thought to reduce hallucinations.
+- Quantisation from FP32 to INT8 cuts memory by four times with a slight accuracy drop.
+- RAG and MCP ground the model in real data and tools; low temperature is more deterministic.
+- Evaluate options against the scenario and finish with a justified recommendation.
+
+=== aiethics
+title: Ethical and societal considerations
+minutes: 10
+intro: This unit covers the ethical and societal questions raised by powerful AI: who owns and controls AGI, the global race for chips, model alignment, dual-use risks, environmental costs, military AI, jobs and algorithmic bias. Exam questions ask you to apply these ideas to a deployment such as GreenBin Recycling’s, so learn the examples and the mitigations as well as the definitions.
+outcome: Define AGI and outline the debates on its ownership, access and rights
+outcome: Explain why AI development is described as an arms race and why the chip supply chain is fragile
+outcome: Explain model alignment, the role of RLHF and why alignment is subjective
+outcome: Describe the dual-use nature of foundation models and what ablation shows about safeguards
+outcome: Evaluate the environmental, military and employment impacts of AI
+outcome: Explain where algorithmic bias comes from and how to mitigate it
+
+## AGI: ownership, access and rights
+**Artificial general intelligence (AGI)** is intelligence able to perform any intellectual task a human can. Today’s systems are narrow: each is good at a limited set of tasks. The class debate on AGI raised three questions.
+
+| Question | Positions |
+|---|---|
+| Ownership | A private company owns it, or the state does |
+| Access | Open source democratises it but is risky, or access is restricted, even classified, under military or government control |
+| Rights | The consensus was that it is still a machine and a tool; self-awareness is speculative |
+
+Open access spreads the benefits to everyone, including small organisations, but it also hands the same capability to anyone who would misuse it. Restricted access limits misuse but concentrates power in a few hands.
+
+## The AI arms race and the chip supply chain
+AGI development is often likened to **nuclear proliferation**: an arms race where whoever gets there first gains a lasting advantage. The main rivals are the US, through companies such as OpenAI, Microsoft and Google, and China.
+
+Advanced AI depends on advanced chips, and the supply chain behind them is fragile because each stage depends on very few companies.
+
+| Company | Country | Role |
+|---|---|---|
+| Nvidia | US | Designs the chips |
+| TSMC | Taiwan | Manufactures the chips |
+| ASML | Netherlands | Sole maker of the EUV lithography machines needed for the most advanced chips |
+
+If any one link fails, the whole pipeline stalls. China is trying to build an **independent pipeline** that avoids relying on ASML and TSMC.
+
+!tip If asked why the supply chain is fragile, name a single point of failure: only ASML makes EUV lithography machines.
+
+## Model alignment
+**Alignment** means making an AI’s goals and behaviour match human values. A model reflects its **training data**, so a model trained on the internet absorbs the internet’s views and biases. **RLHF** (reinforcement learning from human feedback) is a main way to align a model: people rank answers, and the model is fine-tuned towards the preferred ones. RLHF matters for ethical AI because it is how developers steer a model away from harmful outputs.
+
+Alignment is **subjective**. There is no universal set of human values, so a model is aligned to its creator’s values, or its country’s. Two models illustrate the difference:
+
+- Grok is aligned as “truth-seeking”, aiming to answer directly.
+- ChatGPT is aligned for safety and refuses harmful requests.
+
+Neither is aligned to “human values” in general. Each reflects choices made by the people who trained it.
+
+!trap Do not describe alignment as making a model objectively correct. It matches a model to a chosen set of values, and those values differ between creators and countries.
+
+## Dual use and ablation
+Foundation models are **dual-use**: the same capability that helps can also harm. A model that explains chemistry to a student can explain it to someone with bad intentions.
+
+Safeguards learned during alignment can be removed. **Ablation** means finding the parameters, or feature directions, inside a model that trigger refusals and removing them. The result is an **uncensored** model that no longer refuses.
+
+!example In Jack’s demo, an ablated open 32B model with a malicious system prompt gave dangerous instructions that a guarded model such as ChatGPT refused.
+
+The implication is serious: capable, unaligned models can now run on **consumer hardware**. Once an open model’s weights are released, the developer can no longer enforce its safeguards.
+
+## Environmental, military and employment impacts
+### Environmental costs
+| Cost | Detail |
+|---|---|
+| Energy | Data centres need so much power that there are plans to reactivate nuclear plants or build small modular reactors for them, for example for Project Stargate |
+| Water | Cooling a mid-sized data centre uses about 750,000 gallons, roughly an Olympic swimming pool; this is a problem in arid places such as Arizona |
+| E-waste | Hardware is replaced quickly, for example the H200 replacing the H100, so working chips become waste |
+
+### Military AI
+Military AI is widely seen as **inevitable**, because “first to the finish line wins”: no country wants to fall behind its rivals. Examples include **drone swarms**, **wingman drones** that fly alongside fighter jets, and **automated sentry towers**.
+
+### Job displacement
+Displacement is not limited to white-collar work such as coding. Combined with robotics, AGI could also threaten **skilled trades** such as plumbers and carpenters, which were long thought to be safe from automation.
+
+## Algorithmic bias
+**Algorithmic bias** comes from the data. Two causes are **data availability**, where some groups have far less data, and **historical inequality**, where the data records past unfair treatment. Under-represented groups then get worse performance.
+
+| Example | What went wrong |
+|---|---|
+| Facial recognition | Higher false positive rates for American Indian and Black faces than for White males |
+| Healthcare algorithm | Used past healthcare cost as a proxy for need; less had historically been spent on Black patients because of access issues, so it wrongly concluded they were healthier |
+| Google image generation | Over-corrected for diversity and produced historically inaccurate images |
+
+The healthcare case shows that a **proxy** can carry historical inequality into a model even when the protected attribute is not an input. The image generation case shows that a clumsy fix can create a new error.
+
+### Mitigation
+- **Data augmentation**: create extra training examples to enlarge the under-represented data.
+- **Representation sampling or reweighting**: during training, sample minority classes more often or give them more weight, so the model favours them enough to learn them.
+
+Bias is a **data problem**. A better architecture will not remove it on its own. Fixing it needs active intervention in the data and in training, followed by checking performance for each group.
+
+!tip When you evaluate a model for bias, ask who is under-represented in the data, what proxies it uses, and how its error rates compare across groups.
+
+## Key takeaways
+- AGI is intelligence able to do any intellectual task a human can; debates cover ownership, open versus restricted access, and rights.
+- AI is likened to an arms race between the US and China, resting on a fragile chip chain of Nvidia, TSMC and ASML.
+- Alignment matches a model to human values using methods such as RLHF, but it is subjective and follows the creator’s or country’s values.
+- Foundation models are dual-use, and ablation can remove refusals so capable unaligned models run on consumer hardware.
+- AI costs energy, cooling water and e-waste from fast hardware cycles.
+- Military AI is seen as inevitable, and job losses could reach skilled trades as well as office work.
+- Bias comes from data availability and historical inequality; mitigate it with augmentation and reweighting, then check each group.
+
+=== evaluation
+title: Model evaluation and tuning
+minutes: 12
+intro: This unit covers how to judge whether a trained model is any good: the confusion matrix, accuracy, precision, recall and F1, ROC curves and AUC, and the metrics used for generated text. It ends with a recap of hyperparameter tuning and random forests. Exam questions ask you to calculate these metrics from a confusion matrix and to critically evaluate a claim such as “97% accurate” for a client like GreenBin Recycling.
+outcome: Build a confusion matrix and identify true positives, true negatives, false positives and false negatives
+outcome: Calculate accuracy, precision, recall and F1, and explain why accuracy misleads on unequal classes
+outcome: Interpret a ROC curve and its AUC as the decision threshold changes
+outcome: Describe perplexity, BLEU and ROUGE for evaluating generated text
+outcome: Distinguish parameters from hyperparameters and compare grid search, random search and Bayesian optimisation
+
+## The confusion matrix
+A **confusion matrix** compares a model’s predictions against the true answers. For a yes or no task, every prediction lands in one of four cells.
+
+| Cell | Prediction | Was it right? | Meaning |
+|---|---|---|---|
+| **True positive (TP)** | Yes | Correct | Found a real target |
+| **True negative (TN)** | No | Correct | Correctly left a non-target alone |
+| **False positive (FP)** | Yes | Wrong | A false alarm |
+| **False negative (FN)** | No | Wrong | A missed target |
+
+The matrix shows **exactly how** a model errs, which a single accuracy figure hides. A model that raises false alarms and a model that misses targets can have the same accuracy, but they cause very different problems.
+
+Take a GreenBin Recycling contamination detector tested on 1,000 items, of which 30 are contaminated and 970 are clean:
+
+| | Predicted contaminated | Predicted clean |
+|---|---|---|
+| **Actually contaminated** | TP = 24 | FN = 6 |
+| **Actually clean** | FP = 36 | TN = 934 |
+
+The rows add up to the true classes (24 + 6 = 30 and 36 + 934 = 970), and all four cells add up to 1,000.
+
+In scikit-learn, `confusion_matrix(y_true, y_pred)` puts the **true** class on the rows and the **predicted** class on the columns, ordered 0 then 1. With 1 meaning positive, the layout is:
+
+```
+from sklearn.metrics import confusion_matrix
+print(confusion_matrix(y_true, y_pred))
+# [[TN FP]
+#  [FN TP]]
+```
+
+!trap scikit-learn’s matrix starts with the negative class, so the top-left cell is TN, not TP. Read the layout before you calculate.
+
+## Accuracy and the unequal classes trap
+**Accuracy** is the share of all predictions that are correct:
+
+```
+accuracy = (TP + TN) / (TP + TN + FP + FN)
+```
+
+For the detector above, accuracy = (24 + 934) / 1,000 = 958 / 1,000 = **95.8%**.
+
+Accuracy is easy to explain to non-technical stakeholders, which is its strength. Its weakness is **unequal class sizes**. If a disease affects 1% of people, a model that predicts “healthy” for everyone scores **99% accuracy** while catching no one. The rare class barely moves the total, so accuracy is dominated by the common class.
+
+The same trap applies at GreenBin. A model that labels every item “clean” is right on all 970 clean items and wrong on all 30 contaminated ones: 970 / 1,000 = **97%** accuracy, higher than the real detector’s 95.8%, while finding nothing. This links back to the misconception in the AI basics unit that high accuracy means a good model.
+
+!tip When the case you care about is rare, compare the model’s accuracy with the “always predict the common class” baseline. If they are close, accuracy is telling you almost nothing.
+
+## Precision, recall and F1
+**Precision** asks: of the items the model called positive, how many really were?
+
+```
+precision = TP / (TP + FP)
+```
+
+An airport scanner that sounds **20 alarms** to find **5 real threats** has precision 5 / 20 = **25%**. It is wrong 75% of the time it rings. Low precision means many false alarms.
+
+**Recall** asks: of the real positives, how many did the model find?
+
+```
+recall = TP / (TP + FN)
+```
+
+Recall ignores false alarms completely and focuses on **misses**. If 10 real threats pass through and the scanner finds 5, recall is 5 / 10 = **50%**, which is unsafe however few false alarms it raised. A model that flags everything has a recall of 100%, so recall alone can be gamed, and so can precision alone.
+
+**F1** combines them in one number that balances false alarms against misses. It is the **harmonic mean** of precision (P) and recall (R):
+
+```
+F1 = 2 × P × R / (P + R)
+```
+
+The harmonic mean is pulled towards the smaller value, so if **either** precision or recall falls near zero, F1 is heavily penalised. With P = 0.9 and R = 0.1, the simple average would be 0.5, but F1 = 2 × 0.09 / 1.0 = **0.18**.
+
+For the GreenBin detector:
+
+| Metric | Working | Result |
+|---|---|---|
+| Precision | 24 / (24 + 36) = 24 / 60 | 0.40 |
+| Recall | 24 / (24 + 6) = 24 / 30 | 0.80 |
+| F1 | 2 × 0.4 × 0.8 / (0.4 + 0.8) = 0.64 / 1.2 | 0.53 |
+| Accuracy | (24 + 934) / 1,000 | 0.958 |
+
+The detector catches 80% of contamination, but 60% of the items it rejects are actually clean. The always-clean model has recall 0, which accuracy alone never revealed.
+
+Which metric matters most depends on the cost of each error. If a missed item is costly (contamination spoils a whole bale, or a threat gets through a scanner), prioritise **recall**. If false alarms are costly (clean material wasted, staff ignoring constant alarms), prioritise **precision**. Use F1 when both matter.
+
+scikit-learn calculates each one directly from the true and predicted labels:
+
+```
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+print(precision_score(y_true, y_pred))
+print(recall_score(y_true, y_pred))
+print(f1_score(y_true, y_pred))
+```
+
+!example A model flags 50 items with precision 0.6, so 30 are real. If there were 40 real positives, recall is 30 / 40 = 0.75 and 10 were missed.
+
+## Thresholds, ROC curves and AUC
+A classifier such as logistic regression outputs a probability, and a **decision threshold** turns it into a class. Lowering the threshold makes the model say “yes” more often, so it usually finds more real positives (recall rises) at the cost of more false alarms (precision falls). Raising it does the reverse.
+
+A **ROC curve** shows this trade-off across every threshold. It plots the **true positive rate** (recall, TP / (TP + FN)) against the **false positive rate** (FP / (FP + TN), the share of real negatives wrongly flagged) as the threshold moves from 0 to 1.
+
+- A curve that hugs the **top-left** corner is better: high true positive rate with few false positives.
+- **AUC**, the area under the curve, summarises it in one number. Closer to 1 is better.
+- In Jack’s comparison, a **stacking classifier** scored AUC **0.9889**, separating the classes very well, while a **KNN** scored **0.7919**, with a flatter curve and more mistakes.
+
+Stacking itself is covered in the classification and regression unit.
+
+## Evaluating generated text
+Standard accuracy cannot grade generated text, because there is no single correct sentence to match: many different wordings can be equally good. Language tasks use their own metrics.
+
+| Metric | Used for | What it measures |
+|---|---|---|
+| **Perplexity** | Language models | How uncertain the model is when predicting the next word; **lower** means more confident and accurate |
+| **BLEU** | Translation | Word and phrase overlap with a professional human translation |
+| **ROUGE** | Summarisation | How much of a human reference summary’s essential information the summary contains |
+
+A simple way to remember the last two: BLEU checks a translation against a human translation, and ROUGE checks a summary against a human summary.
+
+## Tuning and ensembles recap (Week 17)
+**Parameters** are learned during training, such as a neural network’s weights. **Hyperparameters** are set **before** learning begins, such as `n_estimators`, `max_depth` or the learning rate. Poor hyperparameters cause overfitting or underfitting. The classification and regression unit covers these in depth, including why you never tune the random seed; the three tuning methods are:
+
+| Method | How it searches |
+|---|---|
+| **Grid search** | Brute force over every combination of the values you list |
+| **Random search** | Tries random combinations, which is often more efficient |
+| **Bayesian optimisation** | Builds a probabilistic **surrogate model** that predicts performance, then makes an educated guess about where to search next |
+
+The size of a grid multiplies quickly. Three values of `n_estimators`, four of `max_depth` and two of `bootstrap` give 3 × 4 × 2 = **24** combinations. With `cv=5`, each is trained 5 times, so grid search runs **120** fits. Random search caps the cost by trying only a set number of combinations.
+
+A **random forest** combines many trees: classification by **majority vote**, regression by **averaging** the trees’ predictions. If 7 trees vote and 4 say “contaminated”, the forest says contaminated. Object detectors also need a clean-up step after prediction: **non-maximum suppression** removes duplicate boxes, as covered in the detection unit.
+
+The Week 18 exam note lists the kind of question to expect: explain AI versus ML, explain parameters versus hyperparameters, and critically evaluate approaches such as TF-IDF, CNNs and Transformers for a company under constraints like limited compute and the need for explainability. Evaluation metrics are how you back up those judgements with evidence.
+
+## Key takeaways
+- A confusion matrix splits predictions into TP, TN, FP (false alarms) and FN (misses), showing how a model errs.
+- scikit-learn’s `confusion_matrix` puts true classes on rows and predictions on columns: `[[TN, FP], [FN, TP]]`.
+- Accuracy is (TP + TN) / total; easy to explain, but misleading when one class is rare.
+- Precision is TP / (TP + FP) and punishes false alarms; recall is TP / (TP + FN) and punishes misses.
+- F1 is the harmonic mean 2PR / (P + R), heavily penalised if either falls near zero.
+- A ROC curve plots true positive rate against false positive rate across thresholds; nearer the top-left and a higher AUC are better.
+- Perplexity (lower is better), BLEU (translation) and ROUGE (summaries) grade generated text.
+- Hyperparameters are set before training and tuned by grid search, random search or Bayesian optimisation.
 </script>
 <script type="application/json" id="legacy-map">{"ufce53": {"q": {"1": "What is the core role of a digital forensic investigator?", "2": "Applied to digital forensics, Locard’s exchange principle suggests that:", "3": "ACPO Principle 1 states that:", "4": "Under ACPO Principle 2, a person who finds it necessary to access original data must:", "5": "Which ACPO principle requires an audit trail that would allow an independent third party to repeat the process and achieve the same result?", "6": "Under ACPO Principle 4, who has overall responsibility for ensuring that the law and the principles are followed?", "7": "NIST SP 800-86 describes the forensic process in four phases. Which sequence is correct?", "8": "ISO/IEC 27037 provides guidance on:", "9": "A different examiner, using different equipment, follows your documented method and obtains the same result. This demonstrates:", "10": "Which approach best reflects the scientific method in a forensic examination?", "11": "Evidence that tends to show that a suspect did NOT commit an offence is described as:", "12": "Why should a forensic examiner keep contemporaneous notes?", "13": "“Dual-tool verification” means:", "14": "In digital forensics, “triage” refers to:", "15": "Which characteristic of digital evidence makes strict handling procedures essential?", "16": "When collecting data from a live system, which is good practice?", "17": "An advantage often cited for open-source forensic tools such as The Sleuth Kit is that:", "18": "Which practice best helps reduce confirmation bias in a forensic examination?", "19": "A browser history entry, a Prefetch file and an event log record all point to the same activity at the same time. This is an example of:", "20": "Section 1 of the Computer Misuse Act 1990 makes it an offence to:", "21": "Which section of the Computer Misuse Act 1990 covers unauthorised access with intent to commit or facilitate further offences, such as fraud?", "22": "Deploying malware that encrypts or corrupts an organisation’s files would most directly fall under which Computer Misuse Act offence?", "23": "Section 3A of the Computer Misuse Act, inserted by the Police and Justice Act 2006, targets:", "24": "Which Computer Misuse Act offence can carry a maximum sentence of life imprisonment?", "25": "An employee uses their own valid login to view customer records they are not authorised to access. Could this be a section 1 Computer Misuse Act offence?", "26": "Under Part III of the Regulation of Investigatory Powers Act 2000 (RIPA), a section 49 notice can require a person to:", "27": "Which Act now provides the main UK framework for lawful interception, equipment interference and the acquisition of communications data?", "28": "Under section 78 of the Police and Criminal Evidence Act 1984 (PACE), a court may:", "29": "The Criminal Procedure and Investigations Act 1996 (CPIA) requires investigators to:", "30": "An expert witness’s overriding duty is owed to:", "31": "How does an expert witness differ from a witness of fact?", "32": "Since the Forensic Science Regulator Act 2021, the Regulator’s statutory Code of Practice requires many digital forensic activities to be accredited to:", "33": "Under the UK GDPR, a controller must report a notifiable personal data breach to the ICO:", "34": "Which UK GDPR principle requires that personal data is kept for no longer than is necessary?", "35": "During an internal investigation, an examiner finds an employee’s personal photos and medical letters unrelated to the incident. In line with data protection principles, they should:", "36": "Sending phishing emails that trick victims into revealing their bank details is most likely to be prosecuted as fraud by false representation under:", "37": "An employee knowingly copies customer personal data, without the controller’s consent, to sell to a competitor. Section 170 of which Act makes this an offence?", "38": "While examining a device under a warrant relating to fraud, an examiner comes across what appears to be evidence of a different serious offence. What should they do?", "39": "The Digital Millennium Copyright Act (DMCA) 1998 is legislation from which jurisdiction?", "40": "Section 1201 of the DMCA primarily prohibits:", "41": "Under the DMCA’s “safe harbor” provisions (section 512), an online service provider can avoid liability for users’ infringing content if it:", "42": "A chain of custody record primarily demonstrates:", "43": "There is an unexplained gap in the chain of custody for a seized laptop. What is the most likely consequence?", "44": "What is the primary purpose of a write blocker?", "45": "Compared with a software write blocker, a hardware write blocker:", "46": "A physical (bit-stream) image of a hard drive captures:", "47": "What is a key limitation of a logical acquisition compared with a physical image?", "48": "Which forensic image format supports compression, embedded case metadata and built-in integrity checks?", "49": "After imaging, the SHA-256 hash of the image matches the hash of the source drive. This shows that:", "50": "How long is an MD5 hash value?", "51": "Which hash function property means it should be computationally infeasible to find two different inputs that produce the same hash?", "52": "A suspect renames `plan.docx` to `holiday.jpg`. What happens to the file’s SHA-256 hash?", "53": "Why is MD5 on its own generally considered unsuitable where collision resistance matters?", "54": "The NIST National Software Reference Library (NSRL) is mainly used in forensic examinations to:", "55": "In `dd if=/dev/sdb of=evidence.dd bs=4096 conv=noerror,sync`, what do the conv options do?", "56": "dcfldd and dc3dd differ from standard dd mainly because they:", "57": "According to the order of volatility in RFC 3227, which of these should be collected first?", "58": "Live acquisition is most appropriate when:", "59": "You arrive at a scene to find a suspect’s desktop computer switched off. What is the recommended action?", "60": "Why might an examiner “pull the plug” on a running desktop rather than perform a normal shutdown?", "61": "A suspect’s laptop is running with BitLocker full-disk encryption enabled. What should the examiner prioritise?", "62": "The Host Protected Area (HPA) of an ATA hard drive matters to investigators because:", "63": "Why can deleted data be harder to recover from an SSD than from a traditional hard disk?", "64": "Tamper-evident evidence bags are used to:", "65": "Tool validation in digital forensics means:", "66": "FTK Imager is commonly used to:", "67": "A seized smartphone is placed in a Faraday bag. What is the main reason?", "68": "Foremost recovers files mainly by:", "69": "Which Foremost option specifies the file types to recover, such as jpg and pdf?", "70": "In the command `foremost -t all -i disk.img -o recovered`, what does `-o recovered` do?", "71": "After running Foremost, which file summarises the run, listing the files carved and where they were found?", "72": "Foremost’s `-q` (quick) mode is faster because it:", "73": "Which information is typically NOT recovered when files are carved with a tool such as Foremost?", "74": "Why can header-to-footer carving produce corrupted or incomplete files?", "75": "A JPEG file normally begins with which signature (magic number)?", "76": "A file named `report.txt` begins with the bytes `4D 5A`. What is it most likely to be?", "77": "Why does a .docx file begin with the bytes `50 4B 03 04` (“PK”)?", "78": "On a FAT file system, what typically happens when a file is deleted?", "79": "In NTFS, which structure contains a record for every file and directory on the volume?", "80": "A 10,000-byte file is stored on a volume with 4,096-byte clusters. How much file slack does it have?", "81": "What is “drive slack” (also called file system or residual slack)?", "82": "Clusters that are not currently assigned to any file are known as:", "83": "After a “quick format” of a drive, the files that were previously stored on it are:", "84": "Which statement about overwritten data on a modern hard drive is most accurate?", "85": "A suspect cannot copy a 6 GB video onto their USB stick, even though it has plenty of free space. The stick is most likely formatted as:", "86": "The two-byte signature at the end of a valid Master Boot Record (offsets 510–511) is:", "87": "A partition begins at sector 2,048 on a disk with 512-byte sectors. At what byte offset does it start?", "88": "An MBR partition entry stores its starting sector as the little-endian bytes `00 08 00 00`. What is the starting sector?", "89": "In Linux ext file systems, the “ctime” timestamp records:", "90": "In an ext4 file system, where is a file’s name stored?", "91": "Which command produces a SHA-256 hash of an image file on Linux?", "92": "What does the Linux `file` command use to identify a file’s type?", "93": "Which command extracts printable character sequences from a binary file, which is useful for finding URLs or messages inside malware?", "94": "Which command displays a hexadecimal dump of a file alongside its ASCII representation?", "95": "What does `grep -i \"password\" notes.txt` do?", "96": "What will `grep -c \"Failed password\" /var/log/auth.log` output?", "97": "What does this pipeline output?  `awk '{print $1}' access.log | sort | uniq -c | sort -nr | head`", "98": "In a Bash script, what does `$?` contain?", "99": "What is the purpose of the first line `#!/bin/bash` in a script?", "100": "A script is run as `./hashfiles.sh /mnt/evidence`. Inside the script, what does `$1` refer to?", "101": "What does this loop do?  `for f in /cases/*.jpg; do sha256sum \"$f\" >> hashes.txt; done`", "102": "Which command mounts a disk image read-only for examination?", "103": "Which command finds files under /home that were modified within the last 7 days?", "104": "Why is a user’s ~/.bash_history file of interest to an investigator?", "105": "Which command lists listening network ports, and the processes that own them, on a modern Linux system?", "106": "Which tool from The Sleuth Kit lists the partition layout of a disk image, including each partition’s starting sector?", "107": "In /etc/shadow, which prefix shows that a password hash uses SHA-512 crypt?", "108": "Which Wireshark display filter shows only packets to or from 192.168.1.10?", "109": "What is the key difference between a Wireshark capture filter and a display filter?", "110": "Which Wireshark feature reassembles the data exchanged in a single TCP connection so the conversation can be read as a whole?", "111": "Which Wireshark option can extract files, such as images or documents, that were transferred over HTTP?", "112": "Which display filter would best help find HTML form submissions that may contain usernames and passwords?", "113": "What is the correct order of the TCP three-way handshake?", "114": "A capture shows one external IP sending SYN packets to hundreds of ports on a server, with RST replies from most and few completed handshakes. This most likely indicates:", "115": "In a capture, two different MAC addresses repeatedly claim the same IP address (often the default gateway) in ARP replies. This suggests:", "116": "Which pattern in DNS traffic is a common indicator of DNS tunnelling (data exfiltration over DNS)?", "117": "An internal host connects to the same external IP every 60 seconds, exchanging small amounts of data around the clock. This is most consistent with:", "118": "Which of these protocols sends usernames and passwords in cleartext that can be read straight from a packet capture?", "119": "Which default port is associated with Remote Desktop Protocol (RDP)?", "120": "Why can’t Wireshark show the contents of HTTPS traffic by default?", "121": "What does NetFlow (or IPFIX) data record?", "122": "Which command captures packets on interface eth0 and saves them to a file for later analysis in Wireshark?", "123": "What does putting a network interface into promiscuous mode allow?", "124": "How does a network TAP differ from a switch SPAN (port mirroring) port?", "125": "Why are DHCP server logs useful in a network investigation?", "126": "Why does Network Address Translation (NAT) complicate attribution?", "127": "A web server log shows one IP requesting hundreds of non-existent paths such as /admin.php and /wp-login.php, each returning HTTP 404. This most likely indicates:", "128": "Which display filter finds packets containing the text “password” anywhere in the frame?", "129": "What is the main difference between an IDS and an IPS?", "130": "A host-based IDS (HIDS) differs from a network-based IDS (NIDS) because it:", "131": "What is a key limitation of signature-based intrusion detection?", "132": "Anomaly-based intrusion detection works by:", "133": "An IDS raises an alert for a legitimate backup job that it mistakes for data exfiltration. This is a:", "134": "Why is a false negative generally considered more dangerous than a false positive?", "135": "In the Snort rule `alert tcp any any -> 192.168.1.0/24 22 (msg:\"SSH attempt\"; sid:1000001; rev:1;)`, what does the 22 represent?", "136": "In a Snort rule, what is the purpose of the `sid` option?", "137": "Which Snort rule option is used to match a specific string or byte sequence in a packet’s payload?", "138": "Which open-source tool is a network security monitor best known for producing detailed protocol logs (e.g. conn.log, dns.log, http.log) rather than signature alerts?", "139": "File integrity monitoring tools such as Tripwire or AIDE detect intrusions by:", "140": "A honeypot is best described as:", "141": "What is the main role of a SIEM (Security Information and Event Management) system?", "142": "Why can encrypted traffic (e.g. TLS) reduce the effectiveness of a network IDS?", "143": "Where is a network IDS sensor typically connected so that it can see traffic without being in its path?", "144": "An attacker splits a malicious payload across many small, overlapping IP fragments. What are they most likely trying to do?", "145": "The principle of least privilege states that users and processes should:", "146": "Requiring one person to raise a payment and a different person to approve it is an example of:", "147": "In discretionary access control (DAC):", "148": "Which access control model assigns permissions to job functions (e.g. “HR officer”) and then assigns users to those functions?", "149": "A Linux file has the permissions `-rwxr-x---`. What is the octal equivalent?", "150": "What does the SUID bit (e.g. `-rwsr-xr-x`) on an executable do?", "151": "On Linux, which file stores users’ password hashes and is readable only by privileged users?", "152": "In Windows, what is the difference between an object’s DACL and its SACL?", "153": "A user accesses a folder over the network. Share permissions allow Full Control, but NTFS permissions allow only Read. What is their effective access?", "154": "Which Windows Security event ID records a failed logon attempt?", "155": "A Windows 4624 event with Logon Type 10 indicates:", "156": "Windows Security event ID 1102 is significant to investigators because it records:", "157": "Which Windows Security event ID indicates that a new user account was created?", "158": "On a Debian or Ubuntu server, which log is the first place to look for SSH logins and sudo usage?", "159": "Why should audit logs be forwarded to a central log server or SIEM?", "160": "Why is accurate time synchronisation (e.g. via NTP) across systems important for audit procedures?", "161": "“Password spraying” differs from a traditional brute-force attack because the attacker:", "162": "Which audit procedure most directly reduces the risk from former employees’ accounts?", "163": "What are the four phases of the incident response life cycle in NIST SP 800-61 Rev. 2?", "164": "In the SANS six-step incident response model (PICERL), which step comes immediately after Containment?", "165": "A workstation is confirmed infected and communicating with an attacker’s server. What is generally the best immediate step that contains it and preserves evidence?", "166": "During the eradication phase, the response team would typically:", "167": "Which of these is an example of an indicator of compromise (IOC)?", "168": "In the Lockheed Martin Cyber Kill Chain, which stage comes first?", "169": "What is MITRE ATT&CK?", "170": "When reading the “Received:” headers of a suspicious email, where is the hop closest to the original sender?", "171": "What does SPF (Sender Policy Framework) allow a receiving mail server to check?", "172": "DKIM (DomainKeys Identified Mail) helps detect phishing because it:", "173": "A suspicious email shows From: `ceo@example.co.uk` but Reply-To: `ceo.office@mail-example.net`. This is a typical sign of:", "174": "What is the safest way for an analyst to examine a suspicious link from a phishing email?", "175": "A targeted phishing email crafted for a senior executive, such as a chief financial officer, is best described as:", "176": "In malware analysis, what distinguishes static analysis from dynamic analysis?", "177": "Why are offline or immutable backups so important in ransomware incidents?", "178": "Which combination of activities is most indicative of a data-theft insider threat?", "179": "In an insider threat investigation, why must HR, legal and data protection issues be addressed early?", "180": "The 2017 WannaCry ransomware outbreak, which badly affected the NHS, spread rapidly by exploiting:", "181": "The SolarWinds compromise discovered in December 2020 is a well-known example of:", "182": "The 2015 TalkTalk breach, which led to a £400,000 ICO fine, was achieved mainly through:", "183": "In an incident, “lateral movement” describes an attacker:", "184": "Which of these is a common Windows malware persistence mechanism?", "185": "Which Windows registry hive stores settings and activity specific to an individual user?", "186": "Which registry location is a key source of evidence about USB storage devices connected to a Windows PC?", "187": "Windows Prefetch files (C:\\Windows\\Prefetch\\*.pf) are mainly used by investigators as evidence of:", "188": "Windows shortcut (LNK) files created when a user opens a document can reveal:", "189": "In the Windows Recycle Bin (Vista onwards), what do the $I and $R files contain?", "190": "Why might hiberfil.sys and pagefile.sys be valuable when examining a powered-off Windows PC?", "191": "In memory forensics with Volatility, why might `windows.psscan` reveal a process that `windows.pslist` does not?", "192": "Which Volatility plugin is most useful for listing network connections and listening sockets in a Windows memory image?", "193": "Which type of evidence is typically found in a running computer’s RAM but NOT on its hard disk?", "194": "Steganography differs from cryptography because it:", "195": "An attacker has used a tool to change the timestamps of a malicious file on NTFS (timestomping). Which comparison may reveal this?", "196": "Which of these is an anti-forensic technique?", "197": "Chrome and Firefox store browsing history mainly in:", "198": "When setting up a virtual machine to analyse malware, why is host-only (or isolated internal) networking commonly chosen?", "199": "When investigating a VMware virtual machine, which file is likely to contain the contents of the VM’s memory?", "200": "Why are virtual machine snapshots useful in forensic labs and malware analysis?"}, "c": {"1": "Locard’s exchange principle", "2": "ACPO Principle 1", "3": "ACPO Principle 2", "4": "ACPO Principle 3", "5": "ACPO Principle 4", "6": "NIST SP 800-86 forensic process", "7": "ISO/IEC 27037", "8": "Repeatability vs reproducibility", "9": "Exculpatory vs inculpatory evidence", "10": "Dual-tool verification", "11": "Contemporaneous notes", "12": "Computer Misuse Act 1990, section 1", "13": "CMA section 2", "14": "CMA section 3", "15": "CMA sections 3ZA and 3A", "16": "RIPA 2000, section 49", "17": "Investigatory Powers Act 2016", "18": "PACE 1984, section 78", "19": "CPIA 1996", "20": "Expert witness duty", "21": "Forensic Science Regulator Act 2021", "22": "UK GDPR breach reporting", "23": "UK GDPR principles (Article 5)", "24": "DMCA 1998 (US)", "25": "Chain of custody", "26": "Write blocker", "27": "Physical (bit-stream) image", "28": "Logical acquisition", "29": "E01 vs raw (dd) images", "30": "Hash lengths", "31": "Hash properties", "32": "NSRL vs known-bad hash sets", "33": "Order of volatility (RFC 3227)", "34": "Live vs dead acquisition", "35": "`dd` with `conv=noerror,sync`", "36": "HPA and DCO", "37": "TRIM", "38": "Faraday bag", "39": "File carving", "40": "Foremost command", "41": "Foremost limitations", "42": "Common file signatures", "43": "File slack", "44": "Unallocated space", "45": "FAT deletion", "46": "NTFS $MFT", "47": "Master Boot Record", "48": "Little-endian", "49": "Linux timestamps", "50": "Quick format", "51": "`sha256sum`", "52": "`file`", "53": "`strings`", "54": "`xxd` or `hexdump -C`", "55": "`grep` options", "56": "`$?`, `$#`, `$0` and `$1`", "57": "`>` vs `>>`", "58": "Read-only mount", "59": "`find -mtime -7`", "60": "Top talkers in a web log", "61": "Sleuth Kit commands", "62": "Capture filter vs display filter", "63": "Follow TCP Stream", "64": "Export Objects", "65": "TCP three-way handshake", "66": "Port scan in a capture", "67": "ARP spoofing", "68": "DNS tunnelling", "69": "Beaconing", "70": "Common ports", "71": "NetFlow vs full packet capture", "72": "Useful display filters", "73": "IDS vs IPS", "74": "NIDS vs HIDS", "75": "Signature-based detection", "76": "Anomaly-based detection", "77": "False positive vs false negative", "78": "Snort rule header", "79": "Snort `sid`", "80": "Zeek", "81": "File integrity monitoring", "82": "Honeypot", "83": "SIEM", "84": "Least privilege", "85": "Separation of duties", "86": "DAC, MAC and RBAC", "87": "Linux octal permissions", "88": "SUID bit", "89": "/etc/passwd vs /etc/shadow", "90": "DACL vs SACL", "91": "Key Windows event IDs", "92": "Windows logon types", "93": "Linux authentication logs", "94": "Central logging and NTP", "95": "NIST SP 800-61 Rev. 2 life cycle", "96": "SANS PICERL", "97": "Isolate, don’t switch off", "98": "Cyber Kill Chain", "99": "MITRE ATT&CK", "100": "Indicator of compromise (IOC)", "101": "Reading Received headers", "102": "SPF, DKIM and DMARC", "103": "Static vs dynamic malware analysis", "104": "Insider threat indicators", "105": "Case studies", "106": "Registry hives", "107": "USB device evidence", "108": "Prefetch", "109": "LNK files and Jump Lists", "110": "Recycle Bin $I and $R files", "111": "pagefile.sys and hiberfil.sys", "112": "Volatility: pslist vs psscan", "113": "Evidence found only in RAM", "114": "Detecting timestomping", "115": "Steganography", "116": "VMware .vmem and snapshots", "117": "Host-only networking", "118": "Timestamp epochs"}}, "ufcftm": {"q": {"1": "HTTP is described as “stateless”. What does this mean?", "2": "Which HTTP method is intended for retrieving a resource without changing anything on the server?", "3": "A login form submits the password using GET rather than POST. What is the main risk?", "4": "Which status code range indicates a client error, such as a missing page or a badly formed request?", "5": "What is the difference between HTTP status codes 401 and 403?", "6": "Which status code tells a client it has sent too many requests and should slow down, as used in rate limiting?", "7": "What is the main job of the Domain Name System (DNS)?", "8": "Which DNS record type maps a hostname to an IPv4 address?", "9": "Which port does HTTPS use by default?", "10": "What does HTTPS add to HTTP?", "11": "What does a certificate authority (CA) do in HTTPS?", "12": "Compared with TCP, UDP is:", "13": "In the URL `https://shop.example.com:8443/items?id=7#reviews`, which part is never sent to the server?", "14": "What is a cookie in HTTP?", "15": "What does the browser’s same-origin policy do?", "16": "In a typical three-tier web architecture, which tiers are involved?", "17": "What is the main purpose of a content delivery network (CDN)?", "18": "What does a load balancer do?", "19": "Why should developers use semantic HTML5 elements such as `<nav>`, `<main>` and `<article>` rather than `<div>` everywhere?", "20": "In the CSS box model, what lies directly between an element’s content and its border?", "21": "Which CSS selector has the highest specificity?", "22": "What is a CSS media query mainly used for?", "23": "What is the Document Object Model (DOM)?", "24": "When inserting user-supplied text into a page with JavaScript, why is `textContent` safer than `innerHTML`?", "25": "Why is client-side validation (e.g. the HTML `required` attribute or JavaScript checks) not enough on its own?", "26": "What does AJAX (or the Fetch API) allow a web page to do?", "27": "In JavaScript, how does `===` differ from `==`?", "28": "What does the jQuery call `$('#basket')` do?", "29": "React is best described as:", "30": "Why is storing a session token in `localStorage` considered risky?", "31": "What does the HTML `alt` attribute on an image provide?", "32": "What is the main difference between CSS Flexbox and CSS Grid?", "33": "Which statement about a single-page application (SPA) is correct?", "34": "Why can’t a website visitor see the PHP source code of a page in their browser?", "35": "Which PHP superglobal holds data submitted by a form using the POST method?", "36": "What must a PHP script call before it can read or write `$_SESSION` data?", "37": "What is the difference between PHP’s `require` and `include`?", "38": "In the Model–View–Controller (MVC) pattern used by frameworks such as Laravel, what does the controller do?", "39": "Which statement best describes a REST API?", "40": "How does SOAP differ from REST?", "41": "Which HTTP method would a REST API normally use to create a new resource, such as a new order?", "42": "An operation is idempotent if repeating the same request has the same effect as making it once. Which method is NOT idempotent?", "43": "Why is JSON so widely used for web APIs?", "44": "Which PHP function should be used when outputting user-supplied text inside HTML?", "45": "What is an object–relational mapper (ORM), such as Laravel’s Eloquent?", "46": "Which is a common way for a REST API to authenticate a client application?", "47": "What is Composer in PHP development?", "48": "What is the key difference between server-side rendering and client-side rendering?", "49": "What is a primary key in a relational database table?", "50": "How is a many-to-many relationship, such as students and modules, usually implemented?", "51": "What is the main aim of database normalisation?", "52": "A table is in first normal form (1NF) when:", "53": "Which SQL statement returns the names of customers in Bristol, sorted alphabetically?", "54": "What does an INNER JOIN return?", "55": "What happens if you run `UPDATE users SET role = 'admin';` without a WHERE clause?", "56": "Which SQL keyword filters groups after aggregation, for example customers with more than five orders?", "57": "Which statement about database indexes is correct?", "58": "What does the A in the ACID properties of database transactions stand for?", "59": "GRANT and REVOKE belong to which category of SQL?", "60": "Which database account should a public web application use to connect to its database?", "61": "Which statement about NoSQL databases is correct?", "62": "How should you test whether a column contains no value in SQL?", "63": "In a one-to-many relationship (one customer, many orders), where is the foreign key placed?", "64": "Why should an application avoid `SELECT *` in production queries?", "65": "Which SQL keyword limits the number of rows returned, as used for pagination in MySQL?", "66": "What is the purpose of a database transaction with COMMIT and ROLLBACK?", "67": "What is SQL injection?", "68": "What is the most effective defence against SQL injection?", "69": "A login form lets an attacker in without a password by entering input that makes the query’s WHERE clause always true. What has happened?", "70": "In “blind” SQL injection:", "71": "What is cross-site scripting (XSS)?", "72": "How does stored XSS differ from reflected XSS?", "73": "Which attack is made more damaging if session cookies are not marked HttpOnly?", "74": "What is cross-site request forgery (CSRF)?", "75": "How does an anti-CSRF token protect a form?", "76": "A page loads content using `index.php?page=about.php`. An attacker changes the parameter so the server reads other files, such as configuration files. What is this?", "77": "What makes remote file inclusion (RFI) possible in older PHP applications?", "78": "What does a directory (path) traversal attack rely on?", "79": "What is OS command injection?", "80": "A user changes `/invoice?id=1001` to `/invoice?id=1002` and sees another customer’s invoice. What is the vulnerability?", "81": "Which category is ranked first in the OWASP Top 10 (2021 edition)?", "82": "Which of these is an example of security misconfiguration?", "83": "Why are detailed error messages, such as SQL errors or stack traces, dangerous on a live site?", "84": "What is a distributed denial-of-service (DDoS) attack?", "85": "What is credential stuffing?", "86": "An attacker uploads `photo.php` through an image upload form and then visits its URL to run it. What weakness allowed this?", "87": "What is session fixation?", "88": "What is clickjacking, and which response header helps prevent it?", "89": "Why is allowlist (whitelist) validation generally preferred over denylist (blacklist) validation?", "90": "What is the difference between input validation and output encoding?", "91": "Where must input validation be enforced for security?", "92": "What does a Content Security Policy (CSP) header do?", "93": "What does the Strict-Transport-Security (HSTS) header do?", "94": "How should a production web application handle an unexpected error?", "95": "Where should secrets such as database passwords and API keys be kept?", "96": "What is a web application firewall (WAF)?", "97": "The principle of “defence in depth” means:", "98": "Which PHP approach is suitable for validating that an input is an email address?", "99": "A page expects a numeric product ID in the query string. What is a simple, robust step before using it?", "100": "Why is it important to keep frameworks, libraries and server software patched?", "101": "Why should a web application log events such as failed logins and access-control failures?", "102": "Which response header stops browsers “sniffing” a file’s type, for example treating an uploaded text file as script?", "103": "Which permission setting is most appropriate for ordinary files in a website’s folder on a Linux server?", "104": "Why should server responses avoid revealing exact software versions, for example in Server or X-Powered-By headers?", "105": "What is the key difference between hashing and encryption?", "106": "Base64 is best described as:", "107": "Which is the most appropriate way to store user passwords?", "108": "What does a salt do in password hashing?", "109": "What is a rainbow table?", "110": "Which pair of PHP functions should be used to store and check passwords?", "111": "Why do password-hashing algorithms such as bcrypt have a configurable cost (work factor)?", "112": "What is the difference between symmetric and asymmetric encryption?", "113": "What is the difference between authentication and authorisation?", "114": "Which of these is an example of multi-factor authentication (MFA)?", "115": "Which combination best protects a login form against online brute-force attacks?", "116": "Why should a login form say “Invalid username or password” rather than “Username not found”?", "117": "What does the HttpOnly flag on a cookie do?", "118": "What does the SameSite cookie attribute help prevent?", "119": "Which practice is part of secure session management?", "120": "What is a JSON Web Token (JWT)?", "121": "“Sign in with Google” on a third-party website is typically built on:", "122": "What does current NCSC and NIST guidance favour for user passwords?", "123": "What is a digital signature used for?", "124": "How should a secure password-reset process work?", "125": "What is a penetration test?", "126": "What is the main difference between a vulnerability scan and a penetration test?", "127": "What must be in place before any penetration test begins?", "128": "In which type of test does the tester receive no prior information about the target, like an outside attacker?", "129": "A tester is given a standard customer login and some API documentation, but no source code. This is:", "130": "Which is a common order for the main phases of a penetration test?", "131": "What is the difference between passive and active reconnaissance?", "132": "Which tool is mainly used to discover hosts, open ports and running services?", "133": "Burp Suite and OWASP ZAP are best described as:", "134": "Which tool automates the detection and exploitation of SQL injection flaws?", "135": "In an authorised test, Hydra is mainly used for:", "136": "What is Metasploit?", "137": "What is the OWASP Web Security Testing Guide (WSTG)?", "138": "What does a CVSS score describe?", "139": "Which section of a penetration test report is written mainly for non-technical managers?", "140": "What should normally happen after the client has fixed the reported vulnerabilities?", "141": "What are the three core principles of the CIA triad in information assurance?", "142": "How does penetration testing contribute to information assurance?", "143": "Where should security testing fit into the software development life cycle?", "144": "What is the difference between SAST and DAST?", "145": "During a test, a tester finds a critical vulnerability that appears to be actively exploited already. What should they normally do?", "146": "In a red team exercise, what is the blue team’s role?", "147": "Which cloud service model gives you virtual machines that you manage yourself, including the operating system?", "148": "What is a key drawback of cheap shared hosting for a business web app?", "149": "What does LAMP stand for?", "150": "What is an Apache `.htaccess` file used for?", "151": "After buying a domain, which step points it at your web server’s IPv4 address?", "152": "Why should SFTP (or SCP over SSH) be used instead of FTP to upload files to a server?", "153": "What is the purpose of a .gitignore file?", "154": "Why do teams use separate development, staging and production environments?", "155": "What is Let’s Encrypt?", "156": "What does the 3-2-1 backup rule recommend?", "157": "A hosting provider promises 99.9% uptime. Roughly how much downtime per year does that allow?", "158": "What does vertical scaling mean?", "159": "Which change does most to improve front-end performance for a public website?", "160": "Why should a web app’s database server not be reachable directly from the internet?"}, "c": {"1": "HTTP is stateless", "2": "HTTP methods", "3": "Status code classes", "4": "Key status codes", "5": "401 vs 403", "6": "DNS record types", "7": "Common ports", "8": "HTTPS", "9": "Same-origin policy and CORS", "10": "CDN and load balancer", "11": "CSS box model", "12": "CSS specificity", "13": "Responsive design", "14": "DOM", "15": "`textContent` vs `innerHTML`", "16": "Client-side validation", "17": "`==` vs `===`", "18": "Fetch and AJAX", "19": "Flexbox vs Grid", "20": "PHP superglobals", "21": "`require` vs `include`", "22": "MVC", "23": "REST vs SOAP", "24": "CRUD to HTTP", "25": "Idempotent", "26": "`htmlspecialchars()`", "27": "API authentication", "28": "Primary key vs foreign key", "29": "Normal forms", "30": "JOINs", "31": "WHERE vs HAVING", "32": "SQL command types", "33": "ACID", "34": "Indexes", "35": "Least-privilege database account", "36": "NoSQL types", "37": "SQL injection", "38": "Types of XSS", "39": "XSS defences", "40": "CSRF", "41": "LFI and RFI", "42": "IDOR", "43": "OWASP Top 10 (2021)", "44": "DDoS", "45": "Brute force vs credential stuffing vs spraying", "46": "Session fixation", "47": "Allowlist validation", "48": "Validation vs sanitisation vs encoding", "49": "Security headers", "50": "Error handling", "51": "Secrets", "52": "Defence in depth", "53": "WAF", "54": "Secure file uploads", "55": "File permissions", "56": "Hashing vs encryption vs encoding", "57": "Password storage", "58": "Salt vs pepper", "59": "PHP password functions", "60": "Symmetric vs asymmetric", "61": "Authentication vs authorisation", "62": "MFA factors", "63": "Brute-force defences", "64": "Cookie flags", "65": "Secure sessions", "66": "Penetration test", "67": "Vulnerability scan vs pen test", "68": "Before any testing", "69": "Black, grey and white box", "70": "Pen test phases", "71": "Pen testing tools", "72": "Report structure", "73": "CIA triad and information assurance", "74": "SAST vs DAST", "75": "Shift left", "76": "IaaS, PaaS and SaaS", "77": "LAMP stack", "78": "Pointing a domain at a server", "79": "SFTP vs FTP", "80": "Environments", "81": "Let’s Encrypt", "82": "3-2-1 backups", "83": "Uptime maths", "84": "Vertical vs horizontal scaling", "85": "Exam-style: Explain what SQL injection is and how a developer should prevent it.", "86": "Exam-style: Explain the difference between hashing and encryption, and why passwords are hashed.", "87": "Exam-style: Describe the main stages of a penetration test.", "88": "Exam-style: Explain how penetration testing contributes to information assurance.", "89": "Exam-style: Compare black-box, grey-box and white-box testing.", "90": "Exam-style: Explain three ways to protect a login page against brute-force attacks.", "91": "Exam-style: Explain stored and reflected XSS, and give two defences.", "92": "Exam-style: Explain CSRF and how anti-CSRF tokens prevent it.", "93": "Exam-style: Explain LFI and RFI, and how to prevent them.", "94": "Exam-style: Why must validation happen on the server as well as in the browser?", "95": "Exam-style: Case study – a small online shop is launching a web app. What are its main security needs?", "96": "Exam-style: Where should security fit into the web development life cycle?"}}}</script>
 <script>
@@ -21269,9 +22767,9 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
       // Section B (`b`) is drawn from one case study in exam.txt, in order. Mock 1 had 28 + 7 questions.
       presets: [
         { v: 'full', label: 'Full exam: 40 + 10 questions in 2 hours', a: 40, b: 10, mins: 120 },
-        { v: 'mock1', label: 'Mock 1 length: 28 + 7 questions in 84 minutes', a: 28, b: 7, mins: 84 },
+        { isNew: true, v: 'mock1', label: 'Mock 1 length: 28 + 7 questions in 84 minutes', a: 28, b: 7, mins: 84 },
         { v: 'half', label: 'Half exam: 20 + 5 questions in 1 hour', a: 20, b: 5, mins: 60 },
-        { v: 'b', label: 'Section B only: one case study in 24 minutes', a: 0, b: 10, mins: 24 }
+        { isNew: true, v: 'b', label: 'Section B only: one case study in 24 minutes', a: 0, b: 10, mins: 24 }
       ],
       defaultPreset: 'full',
       topics: [
@@ -21297,9 +22795,9 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
       mockNote: 'These mocks follow the real paper. Section A is 20 multiple-choice questions worth 2 marks each (aim for about 25 minutes). Section B is 4 written questions worth 15 marks each (about 15 minutes each). Section A is marked for you; you mark your written answers against the mark scheme.',
       // `w` is the number of Section B written questions (scenario prompts in exam.txt), marked out of essayMarks each.
       presets: [
-        { v: 'full', label: 'Full exam: 20 questions + 4 written in 90 minutes', a: 20, w: 4, mins: 90 },
+        { isNew: true, v: 'full', label: 'Full exam: 20 questions + 4 written in 90 minutes', a: 20, w: 4, mins: 90 },
         { v: 'a', label: 'Section A only: 20 questions in 25 minutes', a: 20, mins: 25 },
-        { v: 'w', label: 'Section B only: 4 written questions in 65 minutes', a: 0, w: 4, mins: 65 },
+        { isNew: true, v: 'w', label: 'Section B only: 4 written questions in 65 minutes', a: 0, w: 4, mins: 65 },
         { v: '40', label: 'Long practice: 40 questions in 50 minutes', a: 40, mins: 50 }
       ],
       defaultPreset: 'full',
@@ -21314,7 +22812,7 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
         { id: 'vulns', name: 'Web threats and mitigations', taught: 'Week 9' },
         { id: 'a11y', name: 'Accessibility standards', taught: 'Week 10' },
         { id: 'ethics', name: 'Ethics and legal compliance', taught: 'Week 10' },
-        { id: 'auth', name: 'Sessions, authentication and role-based access', lastYear: 'Weeks 5 and 7' },
+        { id: 'auth', isNew: true, name: 'Sessions, authentication and role-based access', lastYear: 'Weeks 5 and 7' },
         { id: 'testing', name: 'Application testing' },
         { id: 'deploy', name: 'Deployment and hosting' },
         { id: 'written', name: 'Written and code answers', cardsOnly: true }
@@ -21322,13 +22820,14 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
     },
     {
       // Level 3 module the student takes next year. Content follows its 2026–27 lecture notes (taught to the year above).
-      id: 'ufce57', legacy: 'ufce57', code: 'UFCE57-30-3', title: 'Artificial Intelligence', short: 'AI', prefix: 'AI', bank: 'bank-ufce57', lessons: 'lessons-ufce57', spec: '2026–27', specLabel: '2026–27 lecture notes',
-      exam: 'Revision for the Level 3 module: a 60% project portfolio and a 40% typed exam at the end of the year that asks you to critically evaluate AI concepts, techniques and applications',
+      id: 'ufce57', isNew: true, legacy: 'ufce57', code: 'UFCE57-30-3', title: 'Artificial Intelligence', short: 'AI', prefix: 'AI', bank: 'bank-ufce57', lessons: 'lessons-ufce57', spec: '2026–27', specLabel: '2026–27 lecture notes',
+      exam: 'Revision for the Level 3 module: a 60% portfolio (NLP, computer vision and a code review) and a 40% two-hour closed-book exam of scenario questions that ask you to explain, compare and critically evaluate AI techniques',
       written: true, law: false, kinds: 'code', essayMarks: 15,
-      footNote: 'This module’s units follow its 2026–27 lecture notes, taught to the year above, so check them against your own lectures next year. Questions are revision practice, not questions from the real paper.',
+      footNote: 'Weeks 1–11 follow the 2026–27 lecture notes. The NLP, transformers, ethics and evaluation units come from last year’s (2025–26) sessions, because this year’s haven’t been taught yet. Check them against your own lectures. Questions are revision practice, not questions from the real paper.',
       writtenLede: 'Practise the typed exam: explain and critically evaluate ideas from the lectures, then compare your answer with the model answer or tick the mark-scheme points you made. Drafts are saved as you type.',
-      mockNote: 'The typed exam’s format isn’t published yet, so these are practice papers: multiple-choice questions from every unit, and written questions you mark against a mark scheme.',
+      mockNote: 'Last year’s paper was two hours, closed book and scenario-based: link every answer to the client, weigh up the options, name the weaknesses and finish with a justified recommendation. Mark your written answers against the mark scheme.',
       presets: [
+        { isNew: true, v: 'full', label: 'Exam length: 4 written questions in 2 hours', a: 0, w: 4, mins: 120 },
         { v: 'mix', label: 'Mixed: 20 questions + 2 written in 60 minutes', a: 20, w: 2, mins: 60 },
         { v: '20', label: '20 questions in 20 minutes', a: 20, mins: 20 },
         { v: 'w', label: 'Written only: 3 questions in 60 minutes', a: 0, w: 3, mins: 60 }
@@ -21345,6 +22844,10 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
         { id: 'detection', name: 'Object detection', taught: 'Week 9' },
         { id: 'augment', name: 'Data augmentation', taught: 'Week 10' },
         { id: 'rl', name: 'Reinforcement learning', taught: 'Week 11' },
+        { id: 'nlp', isNew: true, name: 'Natural language processing and sentiment analysis', lastYear: 'Weeks 13–14' },
+        { id: 'llm', isNew: true, name: 'Transformers and large language models', lastYear: 'Week 15' },
+        { id: 'aiethics', isNew: true, name: 'Ethical and societal considerations', lastYear: 'Week 16' },
+        { id: 'evaluation', isNew: true, name: 'Model evaluation and tuning', lastYear: 'Weeks 17–18' },
         { id: 'written', name: 'Written answers', cardsOnly: true }
       ]
     }
@@ -21423,6 +22926,11 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
       el(tag || 'h2', { class: cls || 'stem', rich: q.stem }),
       q.code ? el('pre', { class: 'code qcode', tabindex: '0' }, el('code', { text: q.code })) : null
     ];
+  }
+  // "New" tags mark what the December 2026 update added; they disappear on their own after NEW_UNTIL.
+  const NEW_UNTIL = Date.parse('2027-02-01');
+  function newTag(item) {
+    return item && item.isNew && Date.now() < NEW_UNTIL ? el('span', { class: 'newtag', text: 'New' }) : null;
   }
   function taughtPill(t) {
     if (t.taught) return el('span', { class: 'pill taught', text: `Taught · ${t.taught}` });
@@ -21862,8 +23370,8 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
     wrap.textContent = '';
     MODULES.forEach((m) => wrap.append(el('button', { class: 'modbtn', type: 'button', 'aria-pressed': 'false', data: { mod: m.id }, on: { click: () => switchModule(m.id) } },
       el('span', { class: 'modcode', text: m.code }),
-      el('span', { class: 'modname', text: m.title }),
-      el('span', { class: 'modshort', 'aria-hidden': 'true', text: m.short || m.title }))));
+      el('span', { class: 'modname' }, m.title, newTag(m)),
+      el('span', { class: 'modshort', 'aria-hidden': 'true' }, m.short || m.title, newTag(m)))));
   }
   function syncSwitcher() {
     $$('#modswitch .modbtn').forEach((b) => {
@@ -22019,7 +23527,7 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
       list.append(el('li', { class: 'unit', data: { state } },
         el('span', { class: 'unum', 'aria-hidden': 'true', text: String(i + 1).padStart(2, '0') }),
         el('div', { class: 'ubody' },
-          el('h3', null, el('a', { href: `#lesson-${t.id}` }, el('span', { class: 'sr', text: `Unit ${i + 1}: ` }), t.name)),
+          el('h3', null, el('a', { href: `#lesson-${t.id}` }, el('span', { class: 'sr', text: `Unit ${i + 1}: ` }), t.name), newTag(t)),
           el('p', { class: 'intro', rich: L && L.intro ? L.intro : 'Lesson notes, key terms, a knowledge check and practice questions.' }),
           el('div', { class: 'umeta' },
             taughtPill(t),
@@ -22079,7 +23587,7 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
     art.append(el('header', null,
       el('p', { class: 'eyebrow', text: `${MOD.code} · Unit ${n} of ${N}${L && L.minutes ? ` · ${L.minutes} min read` : ''}` }),
       el('h1', { text: L && L.title ? L.title : t.name }),
-      el('p', { class: 'umeta' }, taughtPill(t), t.taught ? null : el('span', { class: 'hint', text: 'Written from the module brief, so check it against your slides once this is taught.' })),
+      el('p', { class: 'umeta' }, taughtPill(t), newTag(t), t.taught ? null : el('span', { class: 'hint', text: t.lastYear ? 'Written from last year’s sessions, so check it against your slides once this is taught.' : 'Written from the module brief, so check it against your slides once this is taught.' })),
       L && L.intro ? el('p', { class: 'intro', rich: L.intro }) : null));
     if (L && L.outcomes.length) {
       art.append(el('div', { class: 'outcomes' }, el('h2', { text: 'By the end of this unit you can' }), el('ul', null, L.outcomes.map((o) => el('li', { rich: o })))));
@@ -22787,7 +24295,7 @@ Curing cancer shows the credit assignment problem at full scale: “cancer solve
   function buildPresetChips() {
     const wrap = $('#m-len'); wrap.textContent = '';
     M.preset = MOD.presets.find((p) => p.v === MOD.defaultPreset) || MOD.presets[0];
-    MOD.presets.forEach((p) => wrap.append(el('button', { class: 'chip', type: 'button', data: { v: p.v }, 'aria-pressed': String(p === M.preset) }, p.label)));
+    MOD.presets.forEach((p) => wrap.append(el('button', { class: 'chip', type: 'button', data: { v: p.v }, 'aria-pressed': String(p === M.preset) }, p.label, newTag(p))));
   }
   const sectioned = () => M.preset && ((M.preset.b || 0) > 0 || (M.preset.w || 0) > 0);
   // Written (Section B) items in a mock are { essay: true, c } wrapping a scenario prompt; everything else is a question.
